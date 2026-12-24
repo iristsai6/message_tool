@@ -882,13 +882,19 @@ function RosterTab() {
     const scoreCells = (prefix, v) => Object.fromEntries(months.map(m => [`${prefix}BookScore(${m})`, scoreOf(v, m)]));
 
     const exportResult = () => {
-        const rows = shown.map(r => ({
-            "學號": fixed(r).id, "結果": r.type, "說明": r.note,
-            "實際_學號": r.a ? r.a.id : "", "實際_姓名": r.a ? r.a.name : "", "實際_英文名": r.a ? r.a.en : "", "實際_班級": r.a ? r.a.cls : "",
-            "資料庫_學號": r.d ? r.d.id : "", "資料庫_姓名": r.d ? r.d.name : "", "資料庫_英文名": r.d ? r.d.en : "", "資料庫_班級": r.d ? r.d.cls : "",
-            ...scoreCells("實際_", r.a), ...scoreCells("資料庫_", r.d),
-            "修正後_姓名": fixed(r).name, "修正後_英文名": fixed(r).en, ...scoreCells("修正後_", fixed(r)), "已確認": fixed(r).done ? "✔" : ""
-        }));
+        // 只放實際與修正後；實際名單沒有的欄位（學號、班級、分數）就不輸出
+        const has = (f) => actual.col[f] !== undefined;
+        const rows = shown.map(r => {
+            const a = r.a || {}, v = fixed(r);
+            return {
+                "學號": v.id,
+                ...(has("id") ? { "實際_學號": a.id || "" } : {}),
+                "實際_姓名": a.name || "", "實際_英文名": a.en || "",
+                ...(has("cls") ? { "實際_班級": a.cls || "" } : {}),
+                ...Object.fromEntries(actual.months.map(m => [`實際_BookScore(${m})`, scoreOf(a, m)])),
+                "修正後_姓名": v.name, "修正後_英文名": v.en, ...scoreCells("修正後_", v)
+            };
+        });
         // 以實際名單為準的完整清單，套用網頁上的修正
         const byRow = new Map(results.filter(r => r.a).map(r => [r.a, r]));
         const corrected = actual.list.map(a => {
