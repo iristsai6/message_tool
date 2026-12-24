@@ -945,17 +945,17 @@ function RosterTab() {
                 "實際_姓名": maskName(a.name || ""), "實際_英文名": a.en || "",
                 ...(has("cls") ? { "實際_班級": a.cls || "" } : {}),
                 ...Object.fromEntries(actual.months.map(m => [`實際_BookScore(${m})`, scoreOf(a, m)])),
-                "修正後_姓名": v.name, "修正後_英文名": v.en, ...scoreCells("修正後_", v)
+                "修正後_姓名": maskName(v.name), "修正後_英文名": v.en, ...scoreCells("修正後_", v)
             };
         });
-        rows.unshift(...added.map(v => ({ "學號": v.id, "修正後_姓名": v.name, "修正後_英文名": v.en })));
+        rows.unshift(...added.map(v => ({ "學號": v.id, "修正後_姓名": maskName(v.name), "修正後_英文名": v.en })));
         // 以實際名單為準的完整清單，套用網頁上的修正
         const byRow = new Map(results.filter(r => r.a).map(r => [r.a, r]));
         const corrected = actual.list.map(a => {
             const v = byRow.has(a) ? fixed(byRow.get(a)) : a;
-            return { studentMec: v.id, studentName: v.name, englishName: v.en, class: v.cls, ...scoreCells("", v) };
+            return { studentMec: v.id, studentName: maskName(v.name), englishName: v.en, class: v.cls, ...scoreCells("", v) };
         });
-        corrected.unshift(...added.map(v => ({ studentMec: v.id, studentName: v.name, englishName: v.en })));
+        corrected.unshift(...added.map(v => ({ studentMec: v.id, studentName: maskName(v.name), englishName: v.en })));
         const wb = window.XLSX.utils.book_new();
         // 固定欄位順序：新增的學生排在第一列時，欄位才不會亂掉
         const header = ["學號", ...(has("id") ? ["實際_學號"] : []), "實際_姓名", "實際_英文名", ...(has("cls") ? ["實際_班級"] : []),
