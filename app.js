@@ -845,16 +845,16 @@ function RosterPicker({ label, hint, onLoad }) {
     );
 }
 
-// 學號旁的複製鈕：有些預覽環境擋住 clipboard API，改用舊方法備援
-function CopyIdButton({ id }) {
+// 學號、姓名旁的複製鈕：有些預覽環境擋住 clipboard API，改用舊方法備援
+function CopyButton({ text, what }) {
     const [state, setState] = useState("");
-    useEffect(() => { setState(""); }, [id]);
+    useEffect(() => { setState(""); }, [text]);
     const copy = async () => {
         let ok = true;
-        try { await navigator.clipboard.writeText(id); }
+        try { await navigator.clipboard.writeText(text); }
         catch (err) {
             const box = document.createElement('textarea');
-            box.value = id;
+            box.value = text;
             document.body.appendChild(box);
             box.select();
             ok = document.execCommand('copy');
@@ -864,7 +864,7 @@ function CopyIdButton({ id }) {
         setTimeout(() => setState(""), 1500);
     };
     return (
-        <button type="button" onClick={copy} disabled={!id} aria-label={`複製學號 ${id}`}
+        <button type="button" onClick={copy} disabled={!text} aria-label={`複製${what} ${text}`}
             className="text-xs rounded border border-slate-600 px-2 py-1 text-sky-300 hover:bg-slate-700 whitespace-nowrap disabled:opacity-40">
             {state || "複製"}
         </button>
@@ -932,7 +932,7 @@ function RosterTab() {
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(corrected), "修正後名單");
         window.XLSX.writeFile(wb, "名單對照結果.xlsx");
     };
-    const person = (r) => r ? <span>{r.id && <React.Fragment>{r.id} <CopyIdButton id={r.id} />　</React.Fragment>}{r.name}　<span className="text-slate-400">{r.en}　{r.cls}</span>{Object.keys(r.scores).map(m => <span key={m} className="block text-xs text-slate-400">{m}月小說：{r.scores[m] || "未填"}</span>)}</span> : <span className="text-slate-500">—</span>;
+    const person = (r, copyName) => r ? <span>{r.id && <React.Fragment>{r.id} <CopyButton text={r.id} what="學號" />　</React.Fragment>}{r.name}{copyName && r.name && <React.Fragment> <CopyButton text={r.name} what="姓名" /></React.Fragment>}　<span className="text-slate-400">{r.en}　{r.cls}</span>{Object.keys(r.scores).map(m => <span key={m} className="block text-xs text-slate-400">{m}月小說：{r.scores[m] || "未填"}</span>)}</span> : <span className="text-slate-500">—</span>;
     const chip = (key, label) => (
         <button key={key} type="button" onClick={() => setFilter(key)}
             className={`rounded-full px-3 py-1 text-xs border ${filter === key ? "bg-amber-500 text-slate-900 border-amber-500 font-bold" : "bg-slate-800 text-slate-300 border-slate-600"}`}>
@@ -972,7 +972,7 @@ function RosterTab() {
                                     {shown.map((r) => (
                                         <tr key={`${r.type}-${r.a ? r.a.row : ""}-${r.d ? r.d.row : ""}-${r.note}`} className="border-b border-slate-700/60">
                                             <td className={`p-3 ${r.type === "一致" ? "text-emerald-300" : "text-rose-300"}`}>{r.type}<div className="text-xs text-slate-400">{r.note}</div></td>
-                                            <td className="p-3">{person(r.a)}</td>
+                                            <td className="p-3">{person(r.a, r.type === "資料庫沒有")}</td>
                                             <td className="p-3">{person(r.d)}</td>
                                             <td className="p-3">
                                                 <div className="flex flex-wrap items-center gap-1">
@@ -980,7 +980,7 @@ function RosterTab() {
                                                         <React.Fragment key={f}>
                                                             <input aria-label={`修正後${label}`} value={fixed(r)[f]} onChange={(e) => setFix(r, { [f]: e.target.value })}
                                                                 className={`${w} bg-slate-900 border border-slate-600 rounded px-2 py-1`} />
-                                                            {f === "id" && <CopyIdButton id={fixed(r).id} />}
+                                                            {f === "id" && <CopyButton text={fixed(r).id} what="學號" />}
                                                         </React.Fragment>
                                                     ))}
                                                     {months.map(m => (
