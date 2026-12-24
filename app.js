@@ -1189,7 +1189,7 @@ function App() {
     const [currentTemplateName, setCurrentTemplateName] = useState("預設英文學習狀況回報");
     const [templateText, setTemplateText] = useState(defaultTemplates["預設英文學習狀況回報"]);
     
-    const [month, setMonth] = useState("11");
+    const [month, setMonth] = useState(() => String(new Date().getMonth() + 1)); // 預設為電腦目前的月份，可手動改
     const [defaultTest, setDefaultTest] = useState("85");
     const [defaultBook, setDefaultBook] = useState("6");
     
