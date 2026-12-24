@@ -892,7 +892,7 @@ const loadRosterHistory = () => {
     catch (err) { return []; }
 };
 
-function RosterHistory({ entries, onDelete }) {
+function RosterHistory({ entries, onDelete, onLoad }) {
     const [open, setOpen] = useState(null);
     const exportEntry = (entry) => {
         const months = [...new Set(entry.rows.flatMap(r => Object.keys(r.scores)))].map(Number).sort((a, b) => a - b);
@@ -908,9 +908,10 @@ function RosterHistory({ entries, onDelete }) {
             {entries.map(entry => (
                 <div key={entry.key} className="border-t border-slate-700 pt-2">
                     <div className="flex flex-wrap items-center gap-3">
-                        <span>{entry.time}</span>
+                        <span className="font-mono text-amber-300">#{entry.no}</span><span>{entry.time}</span>
                         <span className="text-slate-400">{entry.note}　共 {entry.rows.length} 位，有問題 {entry.rows.filter(r => r.status !== "一致").length} 位</span>
                         <button type="button" onClick={() => setOpen(open === entry.key ? null : entry.key)} className="text-xs text-sky-300">{open === entry.key ? "收合" : "查看"}</button>
+                        <button type="button" onClick={() => onLoad(entry)} className="text-xs text-amber-300 font-bold">載回修改</button>
                         <button type="button" onClick={() => exportEntry(entry)} className="text-xs text-emerald-300">匯出</button>
                         <ConfirmButton label="刪除" title="刪除這筆紀錄" onConfirm={() => onDelete(entry.key)} />
                     </div>
@@ -938,8 +939,10 @@ function RosterTab() {
     const [order, setOrder] = useState("asc"); // asc = 筆畫少到多
     // 網頁上直接修正：以比對結果為索引，換檔案就清空
     const [edits, setEdits] = useState(new Map());
-    useEffect(() => { setEdits(new Map()); }, [results]);
+    // 從歷史紀錄載回來修改的清單（姓名是儲存時去識別化的版本）
+    const [restored, setRestored] = useState(null);
     const merged = (r) => {
+        if (r.saved) return r.saved;
         const { a, d } = r;
         if (!a || !d) return a || d;
         return {
@@ -949,7 +952,11 @@ function RosterTab() {
     };
     const fixed = (r) => ({ ...merged(r), ...edits.get(r) });
     const setFix = (r, change) => setEdits(prev => new Map(prev).set(r, { ...prev.get(r), ...change }));
-    const results = useMemo(() => actual && db ? compareRosters(actual, db) : [], [actual, db]);
+    const results = useMemo(() => {
+        if (restored) return restored.rows.map((v, i) => ({ type: v.status, note: "", saved: v, a: v.status === "資料庫沒有" ? { ...v, row: i } : null, d: null, key: `saved-${restored.key}-${i}` }));
+        return actual && db ? compareRosters(actual, db) : [];
+    }, [actual, db, restored]);
+    useEffect(() => { setEdits(new Map()); }, [results]);
     // 依目前選的筆畫順序排；沒有姓名的放最後
     const byName = (x, y) => {
         if (!x || !y) return x ? -1 : y ? 1 : 0;
@@ -958,7 +965,19 @@ function RosterTab() {
     const shown = results.filter(r => filter === "ALL" || (filter === "problem" ? r.type !== "一致" : r.type === filter));
     const count = (t) => results.filter(r => r.type === t).length;
 
-    const months = [...new Set([...(actual ? actual.months : []), ...(db ? db.months : [])])].sort((a, b) => a - b);
+    const months = [...new Set(restored ? restored.rows.flatMap(v => Object.keys(v.scores)).map(Number)
+        : [...(actual ? actual.months : []), ...(db ? db.months : [])])].sort((a, b) => a - b);
+    const loadEntry = (entry) => {
+        setRestored(entry);
+        setAdded([]);
+        setFilter("ALL");
+        setNote(entry.note);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    const leaveRestored = () => { setRestored(null); setAdded([]); setNote(""); };
+    // 重新放入名單時，回到一般比對
+    const loadActual = (v) => { leaveRestored(); setActual(v); };
+    const loadDb = (v) => { leaveRestored(); setDb(v); };
     const scoreOf = (v, m) => (v && v.scores && v.scores[m]) || "";
     const scoreCells = (prefix, v) => Object.fromEntries(months.map(m => [`${prefix}BookScore(${m})`, scoreOf(v, m)]));
 
@@ -993,7 +1012,7 @@ function RosterTab() {
             .map(({ status, v }) => ({ status, id: v.id, name: maskName(v.name), en: v.en, scores: { ...v.scores } }));
         const same = history[0] && JSON.stringify(history[0].rows) === JSON.stringify(rows);
         if (same && !note.trim()) return;
-        const entry = { key: Date.now(), time: new Date().toLocaleString('zh-TW', { hour12: false }), note: note.trim() || label, rows };
+        const entry = { key: Date.now(), no: Math.max(0, ...history.map((h, i) => h.no || history.length - i)) + 1, time: new Date().toLocaleString('zh-TW', { hour12: false }), note: note.trim() || label, rows };
         storeHistory([entry, ...(same ? history.slice(1) : history)].slice(0, 30));
         setNote("");
     };
@@ -1001,7 +1020,8 @@ function RosterTab() {
     const exportResult = () => {
         saveSnapshot("匯出時自動儲存");
         // 只放實際與修正後；實際名單沒有的欄位（學號、班級、分數）就不輸出
-        const has = (f) => actual.col[f] !== undefined;
+        const source = restored ? { col: {}, months: [], list: [] } : actual;
+        const has = (f) => source.col[f] !== undefined;
         const rows = items.map(({ r, v: extra }) => {
             if (extra) return { "學號": extra.id, "修正後_姓名": maskName(extra.name), "修正後_英文名": extra.en, ...scoreCells("修正後_", extra) };
             const a = r.a || {}, v = fixed(r);
@@ -1010,19 +1030,19 @@ function RosterTab() {
                 ...(has("id") ? { "實際_學號": a.id || "" } : {}),
                 "實際_姓名": maskName(a.name || ""), "實際_英文名": a.en || "",
                 ...(has("cls") ? { "實際_班級": a.cls || "" } : {}),
-                ...Object.fromEntries(actual.months.map(m => [`實際_BookScore(${m})`, scoreOf(a, m)])),
+                ...Object.fromEntries(source.months.map(m => [`實際_BookScore(${m})`, scoreOf(a, m)])),
                 "修正後_姓名": maskName(v.name), "修正後_英文名": v.en, ...scoreCells("修正後_", v)
             };
         });
         // 以實際名單為準的完整清單，套用網頁上的修正
         const byRow = new Map(results.filter(r => r.a).map(r => [r.a, r]));
-        const corrected = [...actual.list.map(a => (byRow.has(a) ? fixed(byRow.get(a)) : a)), ...added]
+        const corrected = [...(restored ? results.map(fixed) : source.list.map(a => (byRow.has(a) ? fixed(byRow.get(a)) : a))), ...added]
             .sort((x, y) => byName(x.name, y.name))
             .map(v => ({ studentMec: v.id, studentName: maskName(v.name), englishName: v.en, class: v.cls, ...scoreCells("", v) }));
         const wb = window.XLSX.utils.book_new();
         // 固定欄位順序：新增的學生排在第一列時，欄位才不會亂掉
         const header = ["學號", ...(has("id") ? ["實際_學號"] : []), "實際_姓名", "實際_英文名", ...(has("cls") ? ["實際_班級"] : []),
-            ...actual.months.map(m => `實際_BookScore(${m})`), "修正後_姓名", "修正後_英文名", ...months.map(m => `修正後_BookScore(${m})`)];
+            ...source.months.map(m => `實際_BookScore(${m})`), "修正後_姓名", "修正後_英文名", ...months.map(m => `修正後_BookScore(${m})`)];
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(rows, { header }), "對照結果");
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(corrected, { header: ["studentMec", "studentName", "englishName", "class", ...months.map(m => `BookScore(${m})`)] }), "修正後名單");
         window.XLSX.writeFile(wb, "名單對照結果.xlsx");
@@ -1038,15 +1058,21 @@ function RosterTab() {
     return (
         <div className="flex flex-col gap-4 w-full">
             <div id="tour-step-roster-files" className="flex flex-wrap gap-4">
-                <RosterPicker label="① 實際學生名單" hint="現在真的在班上的學生" onLoad={setActual} />
-                <RosterPicker label="② 資料庫名單" hint="從資料庫匯出的名單" onLoad={setDb} />
+                <RosterPicker label="① 實際學生名單" hint="現在真的在班上的學生" onLoad={loadActual} />
+                <RosterPicker label="② 資料庫名單" hint="從資料庫匯出的名單" onLoad={loadDb} />
             </div>
             <p className="text-xs text-slate-400">有學號就用學號比對，名單沒有學號時改用姓名＋英文名（姓名中間的 O 視為相符）。小說分數欄名如 BookScore(11)，兩份都有的月份才比。檔案只在這台電腦的瀏覽器裡處理，不會上傳；網頁上的修正在重新整理後會消失，要留下來請匯出或儲存紀錄。</p>
             <div id="tour-step-roster-result" className="flex flex-col gap-3">
-                {!(actual && db) ? (
+                {!(restored || (actual && db)) ? (
                     <p className="text-slate-500 text-center py-8">兩份名單都選好後，這裡會列出差異。</p>
                 ) : (
                     <React.Fragment>
+                        {restored && (
+                            <div className="flex flex-wrap items-center gap-3 bg-amber-500/10 border border-amber-500/40 rounded-xl p-3 text-sm text-amber-200">
+                                <span>正在修改歷史紀錄：{restored.time}　{restored.note}（姓名為去識別化版本）。改完請按「儲存紀錄」或匯出。</span>
+                                <button type="button" onClick={leaveRestored} className="border border-amber-500/60 rounded px-3 py-1">結束修改</button>
+                            </div>
+                        )}
                         <form onSubmit={addStudent} className="flex flex-wrap items-center gap-2 bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm">
                             <span className="font-bold text-slate-200">新增學生</span>
                             {[["id", "w-28", "學號"], ["name", "w-32", "姓名"], ["en", "w-32", "英文名"]].map(([f, w, label]) => (
@@ -1096,7 +1122,7 @@ function RosterTab() {
                                             </td>
                                         </tr>
                                     ) : (
-                                        <tr key={`${r.type}-${r.a ? r.a.row : ""}-${r.d ? r.d.row : ""}-${r.note}`} className="border-b border-slate-700/60">
+                                        <tr key={r.key || `${r.type}-${r.a ? r.a.row : ""}-${r.d ? r.d.row : ""}-${r.note}`} className="border-b border-slate-700/60">
                                             <td className={`p-3 ${r.type === "一致" ? "text-emerald-300" : "text-rose-300"}`}>{r.type}<div className="text-xs text-slate-400">{r.note}</div></td>
                                             <td className="p-3">{person(r.a, r.type === "資料庫沒有")}</td>
                                             <td className="p-3">{person(r.d)}</td>
@@ -1131,7 +1157,7 @@ function RosterTab() {
                     </React.Fragment>
                 )}
             </div>
-            <RosterHistory entries={history} onDelete={(key) => storeHistory(history.filter(e => e.key !== key))} />
+            <RosterHistory entries={history} onLoad={loadEntry} onDelete={(key) => storeHistory(history.filter(e => e.key !== key))} />
         </div>
     );
 }
