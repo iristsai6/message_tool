@@ -904,14 +904,12 @@ function RosterTab() {
     const fixed = (r) => ({ ...merged(r), done: false, ...edits.get(r) });
     const setFix = (r, change) => setEdits(prev => new Map(prev).set(r, { ...prev.get(r), ...change }));
     const results = useMemo(() => actual && db ? compareRosters(actual, db) : [], [actual, db]);
-    const shown = results
-        .filter(r => filter === "ALL" || (filter === "problem" ? r.type !== "一致" : r.type === filter))
-        .sort((x, y) => {
-            const nameOf = (r) => (r.a && r.a.name) || (r.d && r.d.name) || "";
-            const a = nameOf(x), b = nameOf(y);
-            if (!a || !b) return a ? -1 : b ? 1 : 0; // 沒有姓名的放最後
-            return (order === "desc" ? -1 : 1) * STROKE_ORDER.compare(a, b);
-        });
+    // 依目前選的筆畫順序排；沒有姓名的放最後
+    const byName = (x, y) => {
+        if (!x || !y) return x ? -1 : y ? 1 : 0;
+        return (order === "desc" ? -1 : 1) * STROKE_ORDER.compare(x, y);
+    };
+    const shown = results.filter(r => filter === "ALL" || (filter === "problem" ? r.type !== "一致" : r.type === filter));
     const count = (t) => results.filter(r => r.type === t).length;
 
     const months = [...new Set([...(actual ? actual.months : []), ...(db ? db.months : [])])].sort((a, b) => a - b);
@@ -922,6 +920,9 @@ function RosterTab() {
     const [added, setAdded] = useState([]);
     const [draft, setDraft] = useState({ id: "", name: "", en: "", scores: {} });
     const [addError, setAddError] = useState("");
+    // 用比對時的姓名排序，打字修改時列才不會跳來跳去
+    const items = [...shown.map(r => ({ r, name: merged(r).name })), ...added.map(v => ({ v, name: v.name }))]
+        .sort((x, y) => byName(x.name, y.name));
     const addStudent = (e) => {
         e.preventDefault();
         let id = cellText(draft.id);
@@ -937,7 +938,8 @@ function RosterTab() {
     const exportResult = () => {
         // 只放實際與修正後；實際名單沒有的欄位（學號、班級、分數）就不輸出
         const has = (f) => actual.col[f] !== undefined;
-        const rows = shown.map(r => {
+        const rows = items.map(({ r, v: extra }) => {
+            if (extra) return { "學號": extra.id, "修正後_姓名": maskName(extra.name), "修正後_英文名": extra.en, ...scoreCells("修正後_", extra) };
             const a = r.a || {}, v = fixed(r);
             return {
                 "學號": v.id,
@@ -948,14 +950,11 @@ function RosterTab() {
                 "修正後_姓名": maskName(v.name), "修正後_英文名": v.en, ...scoreCells("修正後_", v)
             };
         });
-        rows.unshift(...added.map(v => ({ "學號": v.id, "修正後_姓名": maskName(v.name), "修正後_英文名": v.en, ...scoreCells("修正後_", v) })));
         // 以實際名單為準的完整清單，套用網頁上的修正
         const byRow = new Map(results.filter(r => r.a).map(r => [r.a, r]));
-        const corrected = actual.list.map(a => {
-            const v = byRow.has(a) ? fixed(byRow.get(a)) : a;
-            return { studentMec: v.id, studentName: maskName(v.name), englishName: v.en, class: v.cls, ...scoreCells("", v) };
-        });
-        corrected.unshift(...added.map(v => ({ studentMec: v.id, studentName: maskName(v.name), englishName: v.en, ...scoreCells("", v) })));
+        const corrected = [...actual.list.map(a => (byRow.has(a) ? fixed(byRow.get(a)) : a)), ...added]
+            .sort((x, y) => byName(x.name, y.name))
+            .map(v => ({ studentMec: v.id, studentName: maskName(v.name), englishName: v.en, class: v.cls, ...scoreCells("", v) }));
         const wb = window.XLSX.utils.book_new();
         // 固定欄位順序：新增的學生排在第一列時，欄位才不會亂掉
         const header = ["學號", ...(has("id") ? ["實際_學號"] : []), "實際_姓名", "實際_英文名", ...(has("cls") ? ["實際_班級"] : []),
@@ -1014,7 +1013,8 @@ function RosterTab() {
                                     <tr><th className="p-3">結果</th><th className="p-3">實際名單</th><th className="p-3">資料庫</th><th className="p-3">修正後（可直接改）</th><th className="p-3">已確認</th></tr>
                                 </thead>
                                 <tbody>
-                                    {added.map(v => (
+                                    {items.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="5">沒有需要處理的項目 ✔</td></tr>}
+                                    {items.map(({ r, v }) => v ? (
                                         <tr key={v.key} className="border-b border-slate-700/60 bg-amber-500/10">
                                             <td className="p-3 text-amber-300">手動新增</td>
                                             <td className="p-3 text-slate-500">—</td>
@@ -1027,9 +1027,7 @@ function RosterTab() {
                                             </td>
                                             <td className="p-3"><ConfirmButton label="刪除" title="刪除這位新增的學生" onConfirm={() => setAdded(prev => prev.filter(x => x.key !== v.key))} /></td>
                                         </tr>
-                                    ))}
-                                    {shown.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="5">沒有需要處理的項目 ✔</td></tr>}
-                                    {shown.map((r) => (
+                                    ) : (
                                         <tr key={`${r.type}-${r.a ? r.a.row : ""}-${r.d ? r.d.row : ""}-${r.note}`} className="border-b border-slate-700/60">
                                             <td className={`p-3 ${r.type === "一致" ? "text-emerald-300" : "text-rose-300"}`}>{r.type}<div className="text-xs text-slate-400">{r.note}</div></td>
                                             <td className="p-3">{person(r.a, r.type === "資料庫沒有")}</td>
