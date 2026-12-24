@@ -883,11 +883,11 @@ function RosterTab() {
 
     const exportResult = () => {
         const rows = shown.map(r => ({
-            "結果": r.type, "說明": r.note,
+            "學號": fixed(r).id, "結果": r.type, "說明": r.note,
             "實際_學號": r.a ? r.a.id : "", "實際_姓名": r.a ? r.a.name : "", "實際_英文名": r.a ? r.a.en : "", "實際_班級": r.a ? r.a.cls : "",
             "資料庫_學號": r.d ? r.d.id : "", "資料庫_姓名": r.d ? r.d.name : "", "資料庫_英文名": r.d ? r.d.en : "", "資料庫_班級": r.d ? r.d.cls : "",
             ...scoreCells("實際_", r.a), ...scoreCells("資料庫_", r.d),
-            "修正後_學號": fixed(r).id, "修正後_姓名": fixed(r).name, "修正後_英文名": fixed(r).en, ...scoreCells("修正後_", fixed(r)), "已確認": fixed(r).done ? "✔" : ""
+            "修正後_姓名": fixed(r).name, "修正後_英文名": fixed(r).en, ...scoreCells("修正後_", fixed(r)), "已確認": fixed(r).done ? "✔" : ""
         }));
         // 以實際名單為準的完整清單，套用網頁上的修正
         const byRow = new Map(results.filter(r => r.a).map(r => [r.a, r]));
