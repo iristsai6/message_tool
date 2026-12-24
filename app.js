@@ -25,10 +25,851 @@ const defaultStandards = {
 };
 
 const defaultTemplates = {
-    "預設英文學習狀況回報": "家長您好，和您分享孩子近期的英文學習狀況。\n\n{studentName}最近三次小考成績從 70 分、80 分進步到{test_score} 分，單字掌握比之前穩定；課堂上也開始能用完整句子回答問題。\n\n目前需要加強的是\n\n🔺 {加強項目}。\n🔺 閱讀提升一個level的小說。\n🔺 本班講師規定目標，目前累積到{BookScore}分！\n\n另外，本週有一項錄音尚未繳交。\n📍老師檢查方式會先確認完成狀況，再檢查發音與流暢度。\n\n我們已與講師確認，接下來會先帶孩子示範一次故事摘要，與朗讀。請孩子於下週上課前完成小說閱讀及補交錄音。",
-    "群發訊息": "家長您好，提醒您{studentName}本週須參加{class}大會考唷！逾時十分鐘則不予入場考試!!",
-    "短版提醒通知": "家長您好，提醒您孩子本週英文小考成績為 {test_score} 分，小說分數為 {BookScore} 分，尚未達到班級標準，再請協助提醒孩子完成進度與複習唷！"
+    "預設英文學習狀況回報": "家長您好，和您分享孩子近期的英文學習狀況。\n\n{姓名}本次小考成績為 {小考分數} 分，目前小說讀本累積 {小說分數} 分。\n\n目前需要加強的是\n\n🔺 {加強項目}。\n\n請協助提醒孩子於下週上課前完成小說閱讀與複習，謝謝您！",
+    "群發訊息": "家長您好，提醒您{姓名}本週須參加{班級}大會考唷！逾時十分鐘則不予入場考試!!",
+    "短版提醒通知": "家長您好，提醒您孩子本週英文小考成績為 {小考分數} 分，小說分數為 {小說分數} 分，尚未達到班級標準，再請協助提醒孩子完成進度與複習唷！",
+    "小說閱讀提醒（留校）": "家長您好～😊\n\n老師近期有觀察到{姓名}的小說閱讀量較不足，希望能協助{姓名}建立更穩定的英文閱讀習慣。\n\n想請問家長，今天下課後方便讓{姓名}留在教室閱讀至晚上 10:00 嗎？我們這邊也會與{姓名}溝通，提醒{姓名}平時要安排固定的閱讀時間，並養成主動還書的習慣。\n\n希望透過老師與家長一起督促，讓{姓名}慢慢提升閱讀量，持續累積英文實力唷！❤️",
+    "缺席關懷（先打電話）": "{姓名}家長您好 ❤️\n剛剛有撥電話過去但未接通。\n因目前還沒有看到{姓名}到班，想先跟您確認一下，{姓名}今天是否有臨時行程或請假的安排呢？\n因為我們很關心{姓名}的出席狀況，再麻煩家長有空時回覆我們喔~謝謝您！",
+    "缺席關懷（家長回覆後）": "好的!了解了！❤️\n謝謝您告知我們，讓我們能掌握{姓名}的狀況。\n這邊再麻煩家長協助完成請假申請，我們收到後會依照班級規定協助提供請假補課連結給您。\n之後若有需要請假，都可以透過官方LINE下方表單填寫請假申請，讓我們能更完整地掌握{姓名}的出席及課程安排。\n如果操作上有任何問題，也都可以再跟我們說，我們會協助您處理喔！"
 };
+
+// 舊版預設模板含寫死的成績與缺交敘述；瀏覽器若存有「未修改過」的舊版，自動換成新版
+const LEGACY_DEFAULT_TEMPLATE = "家長您好，和您分享孩子近期的英文學習狀況。\n\n{studentName}最近三次小考成績從 70 分、80 分進步到{test_score} 分，單字掌握比之前穩定；課堂上也開始能用完整句子回答問題。\n\n目前需要加強的是\n\n🔺 {加強項目}。\n🔺 閱讀提升一個level的小說。\n🔺 本班講師規定目標，目前累積到{BookScore}分！\n\n另外，本週有一項錄音尚未繳交。\n📍老師檢查方式會先確認完成狀況，再檢查發音與流暢度。\n\n我們已與講師確認，接下來會先帶孩子示範一次故事摘要，與朗讀。請孩子於下週上課前完成小說閱讀及補交錄音。";
+
+// 給老師看的中文標籤；舊的英文代碼仍然可以使用
+const INSERT_TAGS = ["姓名", "英文名", "班級", "小考分數", "小說分數", "加強項目", "老師留言"];
+const toChineseTags = (text) => text
+    .replace(/\{studentName\}/g, "{姓名}")
+    .replace(/\{englishName\}/g, "{英文名}")
+    .replace(/\{class\}/g, "{班級}")
+    .replace(/\{test_score\}/g, "{小考分數}")
+    .replace(/\{BookScore\}/g, "{小說分數}");
+
+// 讀本欄名容錯：允許空格、底線、全形括號、BookCount，以及 01 / 1 月；回傳月份數字
+const bookColumnMonth = (header) => {
+    const key = String(header).normalize('NFKC').replace(/[\s_]/g, '').toLowerCase();
+    const m = key.match(/^book(?:score|count)\((\d{1,2})月?\)$/);
+    return m ? Number(m[1]) : null;
+};
+
+// 頁面內的兩段式確認（有些預覽環境會封鎖瀏覽器的 confirm 彈窗）
+function ConfirmButton({ label, title, onConfirm, confirmLabel = "確定刪除" }) {
+    const [asking, setAsking] = useState(false);
+    if (!asking) {
+        return <button type="button" title={title} onClick={() => setAsking(true)} className="text-xs text-rose-400 hover:text-rose-300 whitespace-nowrap">{label}</button>;
+    }
+    return (
+        <span className="relative z-30 inline-flex items-center gap-2 text-xs whitespace-nowrap bg-slate-800 border border-slate-600 rounded p-1 shadow-lg">
+            <button type="button" onClick={() => { setAsking(false); onConfirm(); }} className="bg-rose-500 text-white rounded px-2 py-0.5">{confirmLabel}</button>
+            <button type="button" onClick={() => setAsking(false)} className="text-slate-400">取消</button>
+        </span>
+    );
+}
+
+// --- AI Speak 導入排程（甘特圖） ---
+const SCHEDULE_KEY = 'app_schedule_v2';
+// [班級, 分組, 第一週日期, 已完成週數]
+const DEFAULT_SCHEDULE = [
+    ["150 TH", "low", "2026-12-17", 1], ["200 TH", "low", "2026-12-17", 1], ["250 TH", "low", "2026-12-17", 2],
+    ["250 F", "low", "2026-12-04", 3], ["100 SA", "low", "2026-12-19", 1], ["200 SA", "low", "2026-12-12", 2],
+    ["200 SA1", "low", "2026-12-12", 2],
+    ["300 TU", "high", "2026-12-15", 1], ["350 TU", "high", "2026-12-15", 1], ["300 F", "high", "2026-12-18", 1],
+    ["450 SA", "high", "2026-12-12", 2], ["400 SA", "high", "2026-12-12", 2]
+].map(([name, group, demo, n]) => ({ name, group, demo, done: Object.fromEntries([...Array(n).keys()].map(i => [i, true])) }));
+const DEFAULT_PLAN = {
+    title: "AI Speak 導入排程",
+    groups: {
+    low: {
+        title: "300 段以下", end: "2027-01-10",
+        steps: [
+            ["示範·回條", "老師示範操作，發放家長試用回條"],
+            ["收回條·試用1", "收回條、發放操作手冊，第一次試用"],
+            ["試用2", "第二次試用"],
+            ["試用3·傳單", "第三次試用，通知免費基本版及付費評測版，發 AI Speak 方案傳單"],
+            ["試用4", "第四次試用"],
+            ["正式轉移", "正式轉移至 AI Speak"]
+        ]
+    },
+    high: {
+        title: "300 段以上", end: "2026-12-31",
+        steps: [
+            ["手冊·試用1", "收回條、發放操作手冊，第一次試用"],
+            ["第 2 週", "（排程表上未填內容）"],
+            ["試用2", "第二次試用"],
+            ["試用3·傳單", "第三次試用，通知免費基本版及付費評測版，發 AI Speak 方案傳單"],
+            ["試用4", "第四次試用"],
+            ["正式轉移", "正式轉移至 AI Speak"]
+        ]
+    }
+    }
+};
+// 週次底色比照原本的 Excel 排程表
+const WEEK_COLORS = [
+    "bg-emerald-500/30 border-emerald-400 text-emerald-100", "bg-yellow-500/30 border-yellow-400 text-yellow-100",
+    "bg-slate-700 border-slate-500 text-slate-200", "bg-sky-500/30 border-sky-400 text-sky-100",
+    "bg-slate-700 border-slate-500 text-slate-200", "bg-orange-500/30 border-orange-400 text-orange-100"
+];
+
+const dayNo = (iso) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+const shortDate = (n) => { const d = new Date(n * 86400000); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+
+function ScheduleChart({ plan, rows, onChange, onRename }) {
+    const GROUPS = plan.groups;
+    const maxSteps = Math.max(1, ...Object.values(GROUPS).map(g => g.steps.length));
+    const [newName, setNewName] = useState("");
+    const [newDemo, setNewDemo] = useState("");
+    const [newGroup, setNewGroup] = useState("low");
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000;
+    const DAY = 15; // 每天的像素寬
+    const starts = rows.map(r => dayNo(r.demo));
+    let first = Math.min(dayNo("2026-12-01"), ...starts);
+    first -= (first + 3) % 7; // 對齊到星期一
+    const last = Math.max(...Object.values(GROUPS).map(g => dayNo(g.end) + 7), ...starts.map(n => n + maxSteps * 7));
+    const width = (last - first) * DAY;
+    const x = (n) => (n - first) * DAY;
+    const weeks = [];
+    for (let n = first; n < last; n += 7) weeks.push(n);
+
+    const patch = (name, change) => onChange(list => list.map(r => r.name === name ? { ...r, ...change(r) } : r));
+    const removeRow = (name) => onChange(list => list.filter(r => r.name !== name));
+    const addRow = (e) => {
+        e.preventDefault();
+        const name = newName.trim();
+        if (!name || !newDemo || rows.some(r => r.name === name)) return;
+        const row = { name, group: GROUPS[newGroup] ? newGroup : Object.keys(GROUPS)[0], demo: newDemo, done: {} };
+        onChange(list => list.some(r => r.name === name) ? list : [...list, row]);
+        setNewName("");
+        setNewDemo("");
+    };
+
+    const lines = (end) => (
+        <React.Fragment>
+            {today >= first && today < last && <div className="absolute top-0 bottom-0 w-0.5 bg-white/70 z-10 pointer-events-none" style={{ left: x(today) }} />}
+            <div className="absolute top-0 bottom-0 w-0.5 bg-rose-500 z-10 pointer-events-none" style={{ left: x(dayNo(end) + 1) }} />
+        </React.Fragment>
+    );
+    const late = Object.values(GROUPS).map(g => ({
+        g, names: rows.filter(r => GROUPS[r.group] === g && dayNo(r.demo) + (g.steps.length - 1) * 7 > dayNo(g.end)).map(r => r.name)
+    })).filter(l => l.names.length > 0);
+
+    return (
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col gap-3">
+            <h2 className="font-bold text-slate-200">{plan.title}</h2>
+            {late.map(({ g, names }) => (
+                <p key={g.title} className="text-sm text-rose-300">⚠️ {names.join("、")} 的第 {g.steps.length} 週晚於{g.title}試用期限 {shortDate(dayNo(g.end))}。</p>
+            ))}
+            <p className="text-xs text-slate-400">💡 滑鼠指到色塊上（hover），可以看該週的細項重點。</p>
+            <div className="overflow-x-auto custom-scrollbar">
+                <div style={{ width: width + 220 }}>
+                    <div className="flex text-xs text-slate-400">
+                        <div className="w-[220px] shrink-0">班級／示範日</div>
+                        <div className="relative h-5" style={{ width }}>
+                            {weeks.map(n => <span key={n} className="absolute border-l border-slate-600 pl-1" style={{ left: x(n) }}>{shortDate(n)}</span>)}
+                        </div>
+                    </div>
+                    {Object.entries(GROUPS).map(([key, group]) => (
+                        <React.Fragment key={key}>
+                            <div className="border-t border-slate-600 pt-2 text-xs font-bold text-slate-400">{group.title}（試用至 {shortDate(dayNo(group.end))}）</div>
+                            {rows.filter(r => r.group === key).map(row => (
+                                <div key={row.name} id={rows.length && row.name === rows[0].name ? "tour-step-schedule-row" : undefined} className="flex items-center border-t border-slate-700 py-1">
+                                    <div className="w-[220px] shrink-0 flex items-center gap-2 text-sm">
+                                        <input key={row.name} defaultValue={row.name} title="點一下可改班級名稱"
+                                            onBlur={(e) => { const next = e.target.value.trim(); if (next && next !== row.name && !rows.some(r => r.name === next)) onRename(row.name, next); else e.target.value = row.name; }}
+                                            className="w-16 font-semibold bg-transparent border border-transparent hover:border-slate-600 focus:border-amber-500 rounded outline-none" />
+                                        <input type="date" value={row.demo} onChange={(e) => { const demo = e.target.value; if (demo) patch(row.name, () => ({ demo })); }}
+                                            className="bg-slate-900 border border-slate-600 rounded px-1 text-xs" />
+                                        <ConfirmButton label="✕" title="刪除班級" onConfirm={() => removeRow(row.name)} />
+                                    </div>
+                                    <div className="relative h-8" style={{ width }}>
+                                        {group.steps.map(([label, detail], i) => {
+                                            const start = dayNo(row.demo) + i * 7;
+                                            const done = !!row.done[i];
+                                            const current = today >= start && today < start + 7;
+                                            return (
+                                                <button key={i} onClick={() => patch(row.name, r => ({ done: { ...r.done, [i]: !done } }))}
+                                                    title={`第 ${i + 1} 週（${shortDate(start)}–${shortDate(start + 6)}）${detail}`}
+                                                    className={`absolute top-1 h-6 rounded border text-[11px] whitespace-nowrap overflow-hidden ${WEEK_COLORS[i % WEEK_COLORS.length]} ${current ? "ring-2 ring-white/70" : ""} ${done ? "font-bold" : "opacity-60"}`}
+                                                    style={{ left: x(start) + 1, width: 7 * DAY - 2 }}>
+                                                    {done ? "✔ " : ""}{label}
+                                                </button>
+                                            );
+                                        })}
+                                        {lines(group.end)}
+                                    </div>
+                                </div>
+                            ))}
+                        </React.Fragment>
+                    ))}
+                </div>
+            </div>
+            <form id="tour-step-add-class" onSubmit={addRow} className="flex flex-wrap items-center gap-2 text-sm">
+                <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="新增班級" className="bg-slate-900 border border-slate-600 rounded px-2 py-1 w-28" />
+                <select value={newGroup} onChange={(e) => setNewGroup(e.target.value)} className="bg-slate-900 border border-slate-600 rounded px-2 py-1">
+                    {Object.entries(GROUPS).map(([key, g]) => <option key={key} value={key}>{g.title}</option>)}
+                </select>
+                <input type="date" value={newDemo} onChange={(e) => setNewDemo(e.target.value)} className="bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+                <button type="submit" className="bg-slate-700 hover:bg-slate-600 rounded px-3 py-1">＋ 加入排程</button>
+            </form>
+            <p className="text-xs text-slate-400">打勾的是已完成，點色塊可切換；滑鼠停在色塊上看該週工作。白線是今天，紅線是該組的試用期限。</p>
+        </div>
+    );
+}
+
+// --- 自訂排程內容：名稱、各組期限、每週工作 ---
+function PlanEditor({ plan, rows, onChange }) {
+    const [open, setOpen] = useState(false);
+    const input = "bg-slate-900 border border-slate-600 rounded px-2 py-1";
+    const setTitle = (title) => onChange(d => ({ ...d, plan: { ...d.plan, title } }));
+    const setGroup = (key, fn) => onChange(d => ({ ...d, plan: { ...d.plan, groups: { ...d.plan.groups, [key]: fn(d.plan.groups[key]) } } }));
+    const setStep = (key, i, j, value) => setGroup(key, g => ({ ...g, steps: g.steps.map((st, n) => n === i ? st.map((v, m) => m === j ? value : v) : st) }));
+    const addGroup = () => {
+        const key = `g${Date.now()}`;
+        const steps = [1, 2, 3, 4, 5, 6].map(n => [`第 ${n} 週`, "請填寫工作內容"]);
+        onChange(d => ({ ...d, plan: { ...d.plan, groups: { ...d.plan.groups, [key]: { title: "新分組", end: "2027-01-31", steps } } } }));
+    };
+    // 只刪除沒有班級的分組，避免班級跟著消失
+    const removeGroup = (key) => onChange(d => {
+        if (d.schedule.some(r => r.group === key) || Object.keys(d.plan.groups).length <= 1) return d;
+        const { [key]: removed, ...groups } = d.plan.groups;
+        return { ...d, plan: { ...d.plan, groups } };
+    });
+    const moveClass = (name, group) => onChange(d => d.plan.groups[group]
+        ? { ...d, schedule: d.schedule.map(r => r.name === name ? { ...r, group } : r) }
+        : d);
+    // 刪掉某一週時，後面週次的打勾要跟著往前移
+    const removeStep = (key, i) => onChange(d => ({
+        ...d,
+        plan: { ...d.plan, groups: { ...d.plan.groups, [key]: { ...d.plan.groups[key], steps: d.plan.groups[key].steps.filter((_, n) => n !== i) } } },
+        schedule: d.schedule.map(r => r.group !== key ? r : {
+            ...r,
+            done: Object.fromEntries(Object.entries(r.done).filter(([n]) => Number(n) !== i).map(([n, v]) => [Number(n) > i ? Number(n) - 1 : Number(n), v]))
+        })
+    }));
+    // 輸入框離開時才儲存
+    const field = (value, save, extra = "", type = "text") => (
+        <input key={value} type={type} defaultValue={value} className={`${input} ${extra}`}
+            onBlur={(e) => { const next = e.target.value.trim(); if (next && next !== value) save(next); else e.target.value = value; }} />
+    );
+
+    return (
+        <div id="tour-step-plan" className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex flex-col gap-3 text-sm">
+            <button type="button" onClick={() => setOpen(!open)} className="self-start bg-slate-700 hover:bg-slate-600 rounded px-3 py-1">
+                {open ? "收起排程設定" : "✏️ 自訂排程內容"}
+            </button>
+            {open && (
+                <React.Fragment>
+                    <label className="flex items-center gap-2">排程名稱 {field(plan.title, setTitle, "flex-1")}</label>
+                    {Object.entries(plan.groups).map(([key, group]) => (
+                        <div key={key} className="flex flex-col gap-2 border-t border-slate-700 pt-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span>分組名稱</span> {field(group.title, v => setGroup(key, g => ({ ...g, title: v })), "w-36")}
+                                <span>試用期限</span> {field(group.end, v => setGroup(key, g => ({ ...g, end: v })), "", "date")}
+                                {Object.keys(plan.groups).length > 1 && (rows.some(r => r.group === key)
+                                    ? <span className="text-xs text-slate-500">（組內還有班級，移走後才能刪除）</span>
+                                    : <ConfirmButton label="刪除分組" onConfirm={() => removeGroup(key)} />)}
+                            </div>
+                            {group.steps.map(([label, detail], i) => (
+                                <div key={i} className="flex flex-wrap items-center gap-2">
+                                    <span className="w-14 text-slate-400">第 {i + 1} 週</span>
+                                    {field(label, v => setStep(key, i, 0, v), "w-32")}
+                                    {field(detail, v => setStep(key, i, 1, v), "flex-1 min-w-[12rem]")}
+                                    {group.steps.length > 1 && <ConfirmButton label="刪除" onConfirm={() => removeStep(key, i)} />}
+                                </div>
+                            ))}
+                            <button type="button" onClick={() => setGroup(key, g => ({ ...g, steps: [...g.steps, [`第 ${g.steps.length + 1} 週`, "請填寫工作內容"]] }))}
+                                className="self-start text-sky-300">＋ 加一週</button>
+                        </div>
+                    ))}
+                    <button type="button" onClick={addGroup} className="self-start bg-slate-700 hover:bg-slate-600 rounded px-3 py-1">＋ 新增分組</button>
+                    <div className="border-t border-slate-700 pt-3 flex flex-col gap-2">
+                        <span className="font-bold">班級分組</span>
+                        <div className="flex flex-wrap gap-3">
+                            {rows.map(row => (
+                                <label key={row.name} className="flex items-center gap-1">
+                                    {row.name}
+                                    <select value={row.group} onChange={(e) => moveClass(row.name, e.target.value)} className={input}>
+                                        {Object.entries(plan.groups).map(([key, g]) => <option key={key} value={key}>{g.title}</option>)}
+                                    </select>
+                                </label>
+                            ))}
+                        </div>
+                    </div>
+                </React.Fragment>
+            )}
+        </div>
+    );
+}
+
+// --- 歷史紀錄：保留修改前的版本（存在這台電腦） ---
+const HISTORY_KEY = 'app_progress_history';
+const HISTORY_LIMIT = 30;
+
+function addHistory(data, note) {
+    const list = readJson(HISTORY_KEY, []);
+    const now = Date.now();
+    if (!note && list[0] && JSON.stringify(list[0].data) === JSON.stringify(data)) return; // 內容沒變不重複記
+    // 一分鐘內的連續自動紀錄只留第一筆，避免洗版
+    if (!note && list[0] && !list[0].note && now - list[0].time < 60000) return;
+    const next = [{ time: now, note: note || "", data }, ...list].slice(0, HISTORY_LIMIT);
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch (e) { console.warn("歷史紀錄儲存失敗", e); }
+}
+
+function HistoryPanel({ data, onRestore }) {
+    const [open, setOpen] = useState(false);
+    const [note, setNote] = useState("");
+    const [, setTick] = useState(0);
+    const list = open ? readJson(HISTORY_KEY, []) : [];
+    const save = (e) => {
+        e.preventDefault();
+        addHistory(data, note.trim() || "手動儲存");
+        setNote("");
+        setTick(t => t + 1);
+    };
+    const restore = (entry) => {
+        addHistory(data, "還原前的版本");
+        onRestore(entry.data);
+        setTick(t => t + 1);
+    };
+
+    return (
+        <div id="tour-step-progress-history" className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex flex-col gap-2 text-sm">
+            <button type="button" onClick={() => setOpen(!open)} className="self-start bg-slate-700 hover:bg-slate-600 rounded px-3 py-1">
+                {open ? "收起歷史紀錄" : "🕘 歷史紀錄"}
+            </button>
+            {open && (
+                <React.Fragment>
+                    <form onSubmit={save} className="flex flex-wrap gap-2">
+                        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="備註，例如：12 月底進度" className="flex-1 min-w-[12rem] bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+                        <button type="submit" className="bg-amber-500 text-slate-900 font-bold rounded px-3 py-1">儲存目前版本</button>
+                    </form>
+                    {list.length === 0 && <p className="text-slate-500">還沒有紀錄。修改進度後會自動保留修改前的版本。</p>}
+                    {list.map(entry => (
+                        <div key={entry.time} className="flex flex-wrap items-center gap-3 border-t border-slate-700 pt-2">
+                            <span className="text-slate-300">{new Date(entry.time).toLocaleString("zh-TW")}</span>
+                            <span className="text-slate-400">{entry.note || "自動紀錄（修改前）"}</span>
+                            <span className="ml-auto"><ConfirmButton label="還原" confirmLabel="確定還原" onConfirm={() => restore(entry)} /></span>
+                        </div>
+                    ))}
+                    <p className="text-xs text-slate-400">最多保留 {HISTORY_LIMIT} 筆，只存在這台電腦。開啟同步時，還原會覆蓋大家看到的進度。</p>
+                </React.Fragment>
+            )}
+        </div>
+    );
+}
+
+// --- 班級進度的儲存與跨電腦同步（Google Apps Script，程式在 gas/Code.gs） ---
+const MATERIALS_KEY = 'app_materials';
+const PLAN_KEY = 'app_schedule_plan';
+const SYNC_KEY = 'app_sync_config'; // { url, password }，只存在各台電腦的瀏覽器
+const SYNC_INTERVAL = 30000;
+
+const readJson = (key, fallback) => {
+    try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
+};
+const loadLocalProgress = () => ({
+    schedule: readJson(SCHEDULE_KEY, DEFAULT_SCHEDULE),
+    materials: readJson(MATERIALS_KEY, []),
+    plan: readJson(PLAN_KEY, DEFAULT_PLAN)
+});
+const saveLocalProgress = (data) => {
+    localStorage.setItem(SCHEDULE_KEY, JSON.stringify(data.schedule));
+    localStorage.setItem(MATERIALS_KEY, JSON.stringify(data.materials));
+    localStorage.setItem(PLAN_KEY, JSON.stringify(data.plan || DEFAULT_PLAN));
+};
+
+async function callSync(config, body) {
+    // 不設定 Content-Type：以純文字送出，Apps Script 才不會被 CORS 預檢擋下
+    const res = await fetch(config.url, { method: "POST", body: JSON.stringify({ ...body, password: config.password }) });
+    const json = await res.json();
+    if (!json.ok && !json.conflict) throw new Error(json.error || "同步失敗");
+    return json;
+}
+
+function useSharedProgress() {
+    const [data, setData] = useState(loadLocalProgress);
+    const [config, setConfig] = useState(() => readJson(SYNC_KEY, null));
+    const [status, setStatus] = useState("");
+    // base = 雲端最後一次確認的資料；queue = 尚未寫回雲端的修改
+    const sync = useRef({ config: null, base: null, version: null, queue: [], busy: false, run: 0 });
+
+    const show = () => {
+        const s = sync.current;
+        const view = s.queue.reduce((d, fn) => fn(d), s.base);
+        setData(view);
+        saveLocalProgress(view);
+    };
+
+    const flush = async (pull) => {
+        const s = sync.current;
+        if (!s.config || s.busy) return;
+        s.busy = true;
+        const run = s.run;
+        const stale = () => run !== sync.current.run;
+        try {
+            if (pull || s.version === null) {
+                const res = await callSync(s.config, { action: "load" });
+                if (stale()) return;
+                s.version = res.version;
+                if (res.data) s.base = res.data;
+                show();
+            }
+            // 版本 0 代表雲端還是空的：由這台電腦上傳
+            while (s.queue.length > 0 || s.version === 0) {
+                const count = s.queue.length;
+                const next = s.queue.slice(0, count).reduce((d, fn) => fn(d), s.base);
+                setStatus("儲存中…");
+                const res = await callSync(s.config, { action: "save", baseVersion: s.version, data: next });
+                if (stale()) return;
+                s.version = res.version;
+                if (res.conflict) {
+                    if (res.data) s.base = res.data;
+                } else {
+                    s.base = next;
+                    s.queue.splice(0, count);
+                }
+                show();
+            }
+            const t = new Date();
+            setStatus(`已同步 ${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}`);
+        } catch (e) {
+            if (!stale()) setStatus(`⚠️ 同步失敗：${e.message}${s.queue.length ? "（有修改尚未上傳，請先不要關閉網頁）" : ""}`);
+        } finally {
+            if (!stale()) s.busy = false;
+        }
+    };
+
+    useEffect(() => {
+        const s = sync.current;
+        sync.current = { config, base: loadLocalProgress(), version: null, queue: [], busy: false, run: s.run + 1 };
+        if (!config) { setStatus(""); return; }
+        setStatus("連線中…");
+        flush(true);
+        const refresh = () => flush(true);
+        const warn = (e) => { if (sync.current.queue.length) { e.preventDefault(); e.returnValue = ""; } };
+        const timer = setInterval(refresh, SYNC_INTERVAL);
+        window.addEventListener("focus", refresh);
+        window.addEventListener("beforeunload", warn);
+        return () => {
+            clearInterval(timer);
+            window.removeEventListener("focus", refresh);
+            window.removeEventListener("beforeunload", warn);
+        };
+    }, [config]);
+
+    const change = (fn) => {
+        const s = sync.current;
+        addHistory(s.config ? s.queue.reduce((d, f) => f(d), s.base) : loadLocalProgress());
+        if (!s.config) {
+            const next = fn(loadLocalProgress());
+            saveLocalProgress(next);
+            setData(next);
+            return;
+        }
+        s.queue.push(fn);
+        show();
+        flush(false);
+    };
+
+    const connect = (next) => {
+        if (next) localStorage.setItem(SYNC_KEY, JSON.stringify(next));
+        else localStorage.removeItem(SYNC_KEY);
+        setConfig(next);
+    };
+
+    return { data, change, config, connect, status, refresh: () => flush(true) };
+}
+
+function SyncPanel({ config, status, onConnect, onRefresh }) {
+    const [open, setOpen] = useState(false);
+    const [url, setUrl] = useState(config ? config.url : "");
+    const [password, setPassword] = useState("");
+    const [error, setError] = useState("");
+
+    const submit = (e) => {
+        e.preventDefault();
+        if (!url.trim().startsWith("https://script.google.com/") || !url.trim().endsWith("/exec")) {
+            setError("網址要以 https://script.google.com/ 開頭、/exec 結尾");
+            return;
+        }
+        if (!password) { setError("請輸入同步密碼"); return; }
+        setError("");
+        onConnect({ url: url.trim(), password });
+        setPassword("");
+        setOpen(false);
+    };
+    const input = "bg-slate-900 border border-slate-600 rounded px-2 py-1";
+
+    return (
+        <div id="tour-step-sync" className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex flex-col gap-2 text-sm">
+            <div className="flex flex-wrap items-center gap-3">
+                <span className="text-slate-300">{config ? status : "尚未開啟同步，紀錄只存在這台電腦"}</span>
+                {config && <button type="button" onClick={onRefresh} className="text-sky-300">立即更新</button>}
+                <button type="button" onClick={() => setOpen(!open)} className="ml-auto bg-slate-700 hover:bg-slate-600 rounded px-3 py-1">同步設定</button>
+            </div>
+            {open && (
+                <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
+                    <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Apps Script 網頁應用程式網址" className={`${input} flex-1 min-w-[16rem]`} />
+                    <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="同步密碼" className={input} />
+                    <button type="submit" className="bg-amber-500 text-slate-900 font-bold rounded px-3 py-1">連線</button>
+                    {config && <button type="button" onClick={() => { onConnect(null); setOpen(false); }} className="text-rose-400">停止同步</button>}
+                    {error && <p className="w-full text-rose-300">{error}</p>}
+                    <p className="w-full text-xs text-slate-400">雲端已有資料時，連線後這台電腦會改用雲端資料。設定步驟見 gas/README.md。</p>
+                </form>
+            )}
+        </div>
+    );
+}
+
+function ProgressTab() {
+    const { data, change, config, connect, status, refresh } = useSharedProgress();
+    const changeSchedule = (fn) => change(d => ({ ...d, schedule: fn(d.schedule) }));
+    const changeMaterials = (fn) => change(d => ({ ...d, materials: fn(d.materials) }));
+    const plan = data.plan || DEFAULT_PLAN;
+    const changePlan = (fn) => change(d => fn({ ...d, plan: d.plan || DEFAULT_PLAN }));
+    // 改班級名稱時，資料發放的紀錄一起搬過去
+    const renameClass = (from, to) => change(d => d.schedule.some(r => r.name === to) ? d : ({
+        ...d,
+        schedule: d.schedule.map(r => r.name === from ? { ...r, name: to } : r),
+        materials: d.materials.map(i => {
+            if (!(from in i.status)) return i;
+            const { [from]: value, ...rest } = i.status;
+            return { ...i, status: { ...rest, [to]: value } };
+        })
+    }));
+    return (
+        <div className="flex flex-col gap-4 w-full">
+            <SyncPanel config={config} status={status} onConnect={connect} onRefresh={refresh} />
+            <ScheduleChart plan={plan} rows={data.schedule} onChange={changeSchedule} onRename={renameClass} />
+            <PlanEditor plan={plan} rows={data.schedule} onChange={changePlan} />
+            <HistoryPanel data={data} onRestore={(old) => change(() => old)} />
+            <h2 className="font-bold text-slate-200">資料發放與回收</h2>
+            <MaterialsTab classes={data.schedule.map(r => r.name)} items={data.materials} onChange={changeMaterials} />
+        </div>
+    );
+}
+
+// --- 資料發放進度分頁：依班級記錄回條、傳單、說明書等發放狀態 ---
+function MaterialsTab({ classes, items, onChange }) {
+    const [name, setName] = useState("");
+    const [needReturn, setNeedReturn] = useState(false);
+
+    const addItem = (e) => {
+        e.preventDefault();
+        if (!name.trim()) return;
+        const item = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: name.trim(), needReturn, status: {} };
+        onChange(list => list.some(i => i.id === item.id) ? list : [...list, item]);
+        setName("");
+        setNeedReturn(false);
+    };
+    // 點一下換下一個狀態：未發 → 已發 →（回條類）已收齊 → 未發
+    const cycle = (item, cls) => {
+        const steps = item.needReturn ? 3 : 2;
+        const next = ((item.status[cls] || 0) + 1) % steps;
+        onChange(list => list.map(i => i.id === item.id ? { ...i, status: { ...i.status, [cls]: next } } : i));
+    };
+    const removeItem = (item) => onChange(list => list.filter(i => i.id !== item.id));
+
+    const labels = ["未發", "已發", "已收齊 ✔"];
+    const styles = [
+        "bg-slate-900 text-slate-400 border-slate-600",
+        "bg-amber-500/20 text-amber-300 border-amber-500/40",
+        "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+    ];
+    const isDone = (item, cls) => (item.status[cls] || 0) === (item.needReturn ? 2 : 1);
+
+    return (
+        <div className="flex flex-col gap-4 w-full">
+            <form id="tour-step-add-material" onSubmit={addItem} className="flex flex-wrap items-center gap-3 bg-slate-800 border border-slate-700 rounded-xl p-4">
+                <input
+                    className="flex-1 min-w-[12rem] bg-slate-900 border border-slate-600 rounded-lg p-2 outline-none focus:border-amber-500"
+                    placeholder="資料名稱，例如：校外教學回條"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                />
+                <label className="flex items-center gap-2 text-sm text-slate-300">
+                    <input type="checkbox" checked={needReturn} onChange={(e) => setNeedReturn(e.target.checked)} />
+                    需要收回（回條）
+                </label>
+                <button type="submit" className="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold rounded-lg px-4 py-2 text-sm">＋ 新增資料</button>
+            </form>
+
+            <div id="tour-step-materials">
+            {items.length === 0 ? (
+                <p className="text-slate-500 text-center py-10">還沒有資料。輸入名稱後按「新增資料」。</p>
+            ) : (
+                <div className="overflow-x-auto custom-scrollbar bg-slate-800 border border-slate-700 rounded-xl">
+                    <table className="w-full text-sm text-center">
+                        <thead>
+                            <tr className="border-b border-slate-700 text-slate-400">
+                                <th className="p-3 text-left">資料</th>
+                                {classes.map(cls => (
+                                    <th key={cls} className="p-3">
+                                        {cls}
+                                        <div className="text-xs font-normal">完成 {items.filter(i => isDone(i, cls)).length} / {items.length}</div>
+                                    </th>
+                                ))}
+                                <th className="p-3"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {items.map(item => (
+                                <tr key={item.id} className="border-b border-slate-700/60">
+                                    <td className="p-3 text-left">
+                                        {item.name}
+                                        {item.needReturn && <span className="ml-2 text-xs text-slate-400">（需收回）</span>}
+                                    </td>
+                                    {classes.map(cls => (
+                                        <td key={cls} className="p-2">
+                                            <button onClick={() => cycle(item, cls)} className={`border rounded-full px-3 py-1 text-xs font-semibold ${styles[item.status[cls] || 0]}`}>
+                                                {labels[item.status[cls] || 0]}
+                                            </button>
+                                        </td>
+                                    ))}
+                                    <td className="p-2">
+                                        <ConfirmButton label="刪除" onConfirm={() => removeItem(item)} />
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+            </div>
+            <p className="text-xs text-slate-400">點狀態按鈕可切換。</p>
+        </div>
+    );
+}
+
+// --- 名單對照：實際學生名單 vs 資料庫名單（只在瀏覽器裡比對，不儲存、不上傳） ---
+const ROSTER_FIELDS = {
+    id: ['studentmec', '學號', '学号', 'id'],
+    name: ['studentname', 'name', '姓名', '學生姓名', '中文姓名', '中文名字'],
+    en: ['englishname', 'enname', '英文名', '英文名字', '英文姓名'],
+    cls: ['class', '班級', '班级']
+};
+const headerKey = (h) => String(h ?? '').normalize('NFKC').replace(/[\s_]/g, '').toLowerCase();
+const cellText = (v) => String(v ?? '').normalize('NFKC').trim();
+const sameText = (a, b) => a.replace(/\s/g, '').toLowerCase() === b.replace(/\s/g, '').toLowerCase();
+
+// 在前 10 列裡找有「學號」欄的那一列當標題列
+function parseRoster(sheet) {
+    const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    for (let h = 0; h < Math.min(rows.length, 10); h++) {
+        const heads = rows[h].map(headerKey);
+        const col = {};
+        Object.entries(ROSTER_FIELDS).forEach(([field, names]) => {
+            const found = names.map(n => heads.indexOf(n)).find(i => i >= 0);
+            if (found !== undefined) col[field] = found;
+        });
+        if (col.id === undefined || (col.name === undefined && col.en === undefined)) continue;
+        const list = rows.slice(h + 1).map((r, i) => {
+            const get = (f) => col[f] === undefined ? '' : cellText(r[col[f]]);
+            let id = get('id');
+            if (/^\d{1,4}$/.test(id)) id = id.padStart(5, '0');
+            return { row: h + i + 2, id, name: get('name'), en: get('en'), cls: get('cls') };
+        }).filter(r => r.id || r.name || r.en);
+        return { list, col };
+    }
+    return { error: "找不到標題列。需要有「學號（或 id、studentMec）」，以及姓名或英文名欄位。" };
+}
+
+function compareRosters(actual, db) {
+    const out = [];
+    const group = (list) => list.reduce((m, r) => (r.id ? m.set(r.id, [...(m.get(r.id) || []), r]) : m), new Map());
+    const A = group(actual.list), D = group(db.list);
+    const onlyA = [], onlyD = [];
+    [["實際名單", actual.list, A], ["資料庫", db.list, D]].forEach(([label, list, map]) => {
+        list.filter(r => !r.id).forEach(r => out.push({ type: "缺學號", note: `${label}第 ${r.row} 列`, a: label === "實際名單" ? r : null, d: label === "資料庫" ? r : null }));
+        map.forEach((rs) => { if (rs.length > 1) out.push({ type: "學號重複", note: `${label}第 ${rs.map(r => r.row).join('、')} 列`, a: label === "實際名單" ? rs[0] : null, d: label === "資料庫" ? rs[0] : null }); });
+    });
+    A.forEach(([a], id) => {
+        if (!D.has(id)) { onlyA.push(a); return; }
+        const d = D.get(id)[0];
+        // 兩邊都有該欄位才比較
+        const diff = [["name", "姓名"], ["en", "英文名"]]
+            .filter(([f]) => actual.col[f] !== undefined && db.col[f] !== undefined && !sameText(a[f], d[f]))
+            .map(([, label]) => label);
+        out.push({ type: diff.length ? "資料不同" : "一致", note: diff.length ? `${diff.join('、')}不同` : "", a, d });
+    });
+    D.forEach(([d], id) => { if (!A.has(id)) onlyD.push(d); });
+    // 學號對不上、但姓名相同：很可能是學號打錯
+    onlyA.forEach(a => {
+        const i = onlyD.findIndex(d => a.name && d.name && sameText(a.name, d.name));
+        if (i >= 0) out.push({ type: "學號可能有誤", note: "姓名相同、學號不同", a, d: onlyD.splice(i, 1)[0] });
+        else out.push({ type: "資料庫沒有", note: "", a, d: null });
+    });
+    onlyD.forEach(d => out.push({ type: "實際名單沒有", note: "", a: null, d }));
+    return out;
+}
+
+const ROSTER_TYPES = ["資料不同", "學號可能有誤", "資料庫沒有", "實際名單沒有", "學號重複", "缺學號", "一致"];
+
+function RosterPicker({ label, hint, onLoad }) {
+    const [book, setBook] = useState(null);
+    const [sheet, setSheet] = useState("");
+    const [info, setInfo] = useState("");
+
+    const pick = (wb, name) => {
+        setSheet(name);
+        const parsed = parseRoster(wb.Sheets[name]);
+        setInfo(parsed.error || `讀到 ${parsed.list.length} 位`);
+        onLoad(parsed.error ? null : parsed);
+    };
+    const open = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+            const buffer = await file.arrayBuffer();
+            let wb;
+            if (/\.csv$/i.test(file.name)) {
+                let text;
+                try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
+                catch (err) { text = new TextDecoder('big5').decode(buffer); }
+                wb = window.XLSX.read(text, { type: 'string', raw: true });
+            } else {
+                wb = window.XLSX.read(buffer, { type: 'array' });
+            }
+            setBook(wb);
+            pick(wb, wb.SheetNames[0]);
+        } catch (err) {
+            setInfo("檔案讀取失敗");
+            onLoad(null);
+        }
+    };
+
+    return (
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col gap-2 text-sm flex-1 min-w-[16rem]">
+            <span className="font-bold text-slate-200">{label}</span>
+            <span className="text-xs text-slate-400">{hint}</span>
+            <input type="file" accept=".xlsx,.xls,.csv" onChange={open} />
+            {book && book.SheetNames.length > 1 && (
+                <label className="flex items-center gap-2">工作表
+                    <select value={sheet} onChange={(e) => pick(book, e.target.value)} className="bg-slate-900 border border-slate-600 rounded px-2 py-1">
+                        {book.SheetNames.map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                </label>
+            )}
+            {info && <span className="text-amber-300">{info}</span>}
+        </div>
+    );
+}
+
+// 依姓名（第一個字起）的筆畫排序
+const STROKE_ORDER = new Intl.Collator('zh-Hant-TW-u-co-stroke');
+
+function RosterTab() {
+    const [actual, setActual] = useState(null);
+    const [db, setDb] = useState(null);
+    const [filter, setFilter] = useState("problem");
+    const [order, setOrder] = useState("desc"); // desc = 筆畫多到少
+    // 網頁上直接修正：以比對結果為索引，換檔案就清空
+    const [edits, setEdits] = useState(new Map());
+    useEffect(() => { setEdits(new Map()); }, [results]);
+    const fixed = (r) => ({ ...(r.a || r.d), done: false, ...edits.get(r) });
+    const setFix = (r, change) => setEdits(prev => new Map(prev).set(r, { ...prev.get(r), ...change }));
+    const results = useMemo(() => actual && db ? compareRosters(actual, db) : [], [actual, db]);
+    const shown = results
+        .filter(r => filter === "ALL" || (filter === "problem" ? r.type !== "一致" : r.type === filter))
+        .sort((x, y) => {
+            const nameOf = (r) => (r.a && r.a.name) || (r.d && r.d.name) || "";
+            const a = nameOf(x), b = nameOf(y);
+            if (!a || !b) return a ? -1 : b ? 1 : 0; // 沒有姓名的放最後
+            return (order === "desc" ? -1 : 1) * STROKE_ORDER.compare(a, b);
+        });
+    const count = (t) => results.filter(r => r.type === t).length;
+
+    const exportResult = () => {
+        const rows = shown.map(r => ({
+            "結果": r.type, "說明": r.note,
+            "實際_學號": r.a ? r.a.id : "", "實際_姓名": r.a ? r.a.name : "", "實際_英文名": r.a ? r.a.en : "", "實際_班級": r.a ? r.a.cls : "",
+            "資料庫_學號": r.d ? r.d.id : "", "資料庫_姓名": r.d ? r.d.name : "", "資料庫_英文名": r.d ? r.d.en : "", "資料庫_班級": r.d ? r.d.cls : "",
+            "修正後_學號": fixed(r).id, "修正後_姓名": fixed(r).name, "修正後_英文名": fixed(r).en, "已確認": fixed(r).done ? "✔" : ""
+        }));
+        // 以實際名單為準的完整清單，套用網頁上的修正
+        const byRow = new Map(results.filter(r => r.a).map(r => [r.a, r]));
+        const corrected = actual.list.map(a => {
+            const v = byRow.has(a) ? fixed(byRow.get(a)) : a;
+            return { "學號": v.id, "姓名": v.name, "英文名": v.en, "班級": v.cls };
+        });
+        const wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(rows), "對照結果");
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(corrected), "修正後名單");
+        window.XLSX.writeFile(wb, "名單對照結果.xlsx");
+    };
+    const person = (r) => r ? <span>{r.id || "（無學號）"}　{r.name}　<span className="text-slate-400">{r.en}　{r.cls}</span></span> : <span className="text-slate-500">—</span>;
+    const chip = (key, label) => (
+        <button key={key} type="button" onClick={() => setFilter(key)}
+            className={`rounded-full px-3 py-1 text-xs border ${filter === key ? "bg-amber-500 text-slate-900 border-amber-500 font-bold" : "bg-slate-800 text-slate-300 border-slate-600"}`}>
+            {label}
+        </button>
+    );
+
+    return (
+        <div className="flex flex-col gap-4 w-full">
+            <div id="tour-step-roster-files" className="flex flex-wrap gap-4">
+                <RosterPicker label="① 實際學生名單" hint="現在真的在班上的學生" onLoad={setActual} />
+                <RosterPicker label="② 資料庫名單" hint="從資料庫匯出的名單" onLoad={setDb} />
+            </div>
+            <p className="text-xs text-slate-400">用學號比對中文姓名與英文名。檔案只在這台電腦的瀏覽器裡處理，不會儲存或上傳；網頁上的修正在重新整理後會消失，記得匯出。</p>
+            <div id="tour-step-roster-result" className="flex flex-col gap-3">
+                {!(actual && db) ? (
+                    <p className="text-slate-500 text-center py-8">兩份名單都選好後，這裡會列出差異。</p>
+                ) : (
+                    <React.Fragment>
+                        <div className="flex flex-wrap items-center gap-2">
+                            {chip("problem", `有問題 ${results.length - count("一致")}`)}
+                            {ROSTER_TYPES.filter(t => count(t)).map(t => chip(t, `${t} ${count(t)}`))}
+                            {chip("ALL", `全部 ${results.length}`)}
+                            <select value={order} onChange={(e) => setOrder(e.target.value)} className="ml-auto bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm">
+                                <option value="desc">姓名筆畫：多 → 少</option>
+                                <option value="asc">姓名筆畫：少 → 多</option>
+                            </select>
+                            <button type="button" onClick={exportResult} disabled={!shown.length} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded px-3 py-1 text-sm disabled:opacity-40">匯出 Excel</button>
+                        </div>
+                        <div className="overflow-x-auto custom-scrollbar bg-slate-800 border border-slate-700 rounded-xl">
+                            <table className="w-full text-sm text-left">
+                                <thead className="text-slate-400 border-b border-slate-700">
+                                    <tr><th className="p-3">結果</th><th className="p-3">實際名單</th><th className="p-3">資料庫</th><th className="p-3">修正後（可直接改）</th><th className="p-3">已確認</th></tr>
+                                </thead>
+                                <tbody>
+                                    {shown.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="5">沒有需要處理的項目 ✔</td></tr>}
+                                    {shown.map((r) => (
+                                        <tr key={`${r.type}-${r.a ? r.a.row : ""}-${r.d ? r.d.row : ""}-${r.note}`} className="border-b border-slate-700/60">
+                                            <td className={`p-3 ${r.type === "一致" ? "text-emerald-300" : "text-rose-300"}`}>{r.type}<div className="text-xs text-slate-400">{r.note}</div></td>
+                                            <td className="p-3">{person(r.a)}</td>
+                                            <td className="p-3">{person(r.d)}</td>
+                                            <td className="p-3">
+                                                <div className="flex flex-wrap items-center gap-1">
+                                                    {[["id", "w-20", "學號"], ["name", "w-24", "姓名"], ["en", "w-24", "英文名"]].map(([f, w, label]) => (
+                                                        <input key={f} aria-label={`修正後${label}`} value={fixed(r)[f]} onChange={(e) => setFix(r, { [f]: e.target.value })}
+                                                            className={`${w} bg-slate-900 border border-slate-600 rounded px-2 py-1`} />
+                                                    ))}
+                                                    {r.a && r.d && r.type !== "一致" && (
+                                                        <React.Fragment>
+                                                            <button type="button" onClick={() => setFix(r, { id: r.a.id, name: r.a.name, en: r.a.en })} className="text-xs text-sky-300">用實際</button>
+                                                            <button type="button" onClick={() => setFix(r, { id: r.d.id, name: r.d.name, en: r.d.en })} className="text-xs text-sky-300">用資料庫</button>
+                                                        </React.Fragment>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="p-3"><input type="checkbox" aria-label="已確認" checked={fixed(r).done} onChange={(e) => setFix(r, { done: e.target.checked })} /></td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </React.Fragment>
+                )}
+            </div>
+        </div>
+    );
+}
+
+const ROSTER_TOUR_STEPS = [
+    { targetId: "tour-step-roster-files", icon: "📂", title: "第一步：放入兩份名單", desc: "左邊選實際學生名單，右邊選資料庫匯出的名單。檔案有多個工作表時，可以選要比對哪一個。", tip: "需要有學號欄，以及姓名或英文名欄。" },
+    { targetId: "tour-step-roster-result", icon: "🔍", title: "第二步：看差異並匯出", desc: "會分成資料不同、學號可能有誤、只出現在某一邊、學號重複等。可以篩選、依姓名筆畫排序，再匯出成 Excel（順序和畫面一樣）。", tip: "不滿五碼的數字學號會自動補零後再比對。" }
+];
 
 function App() {
     const [standards, setStandards] = useState(defaultStandards);
@@ -46,6 +887,8 @@ function App() {
     const [selectedClassFilter, setSelectedClassFilter] = useState("ALL");
     
     const [excelData, setExcelData] = useState([]);
+    // 署名：每則訊息最後附上「by 姓名」，只存在這台電腦
+    const [signature, setSignature] = useState(() => localStorage.getItem('app_signature') || "");
     const [fileName, setFileName] = useState("");
     const [results, setResults] = useState([]);
     
@@ -115,6 +958,14 @@ function App() {
     };
 
     const fileInputRef = useRef(null);
+    const [page, setPage] = useState("messages");
+    // 第一次進「班級進度」時自動開啟該頁導覽
+    useEffect(() => {
+        if (page === "progress" && !localStorage.getItem('app_has_seen_progress_tour')) setShowTour(true);
+    }, [page]);
+    // 已傳送紀錄：同一位學員 + 同一段訊息，名單重算後仍保留標記
+    const sentKeysRef = useRef(new Set());
+    const sentKey = (r) => JSON.stringify([r.studentClass, r.studentMec, r.studentName, r.baseText]);
 
     useEffect(() => {
         const savedStandards = localStorage.getItem('app_standards');
@@ -122,6 +973,18 @@ function App() {
         if (savedStandards) setStandards(JSON.parse(savedStandards));
         if (savedTemplates) {
             const parsedTpls = JSON.parse(savedTemplates);
+            if (parsedTpls["預設英文學習狀況回報"] === LEGACY_DEFAULT_TEMPLATE) {
+                parsedTpls["預設英文學習狀況回報"] = defaultTemplates["預設英文學習狀況回報"];
+                localStorage.setItem('app_templates', JSON.stringify(parsedTpls));
+            }
+            Object.keys(parsedTpls).forEach(k => { parsedTpls[k] = toChineseTags(parsedTpls[k]); });
+            // 已存過模板的瀏覽器：新增的預設模板只補一次（之後刪掉就不會再出現）
+            [["app_added_reading_tpl", "小說閱讀提醒（留校）"], ["app_added_absence_tpl", "缺席關懷（先打電話）"], ["app_added_reply_tpl", "缺席關懷（家長回覆後）"]].forEach(([flag, tpl]) => {
+                if (localStorage.getItem(flag)) return;
+                if (!parsedTpls[tpl]) parsedTpls[tpl] = defaultTemplates[tpl];
+                localStorage.setItem('app_templates', JSON.stringify(parsedTpls));
+                localStorage.setItem(flag, 'true');
+            });
             setTemplates(parsedTpls);
             if (parsedTpls["預設英文學習狀況回報"]) {
                 setCurrentTemplateName("預設英文學習狀況回報");
@@ -144,7 +1007,30 @@ function App() {
 
     const handleCloseTour = () => {
         setShowTour(false);
-        localStorage.setItem('app_has_seen_tour_v2_features', 'true');
+        if (page !== "roster") localStorage.setItem(page === "progress" ? 'app_has_seen_progress_tour' : 'app_has_seen_tour_v2_features', 'true');
+    };
+
+    const templateRef = useRef(null);
+    const insertTag = (tag) => {
+        const box = templateRef.current;
+        const start = box.selectionStart, end = box.selectionEnd;
+        const token = `{${tag}}`;
+        setTemplateText(templateText.slice(0, start) + token + templateText.slice(end));
+        requestAnimationFrame(() => {
+            box.focus();
+            box.setSelectionRange(start + token.length, start + token.length);
+        });
+    };
+
+    const [newTplName, setNewTplName] = useState(null); // null = 沒有在命名
+    const saveAsMyTemplate = () => {
+        const name = (newTplName || "").trim();
+        if (!name) return;
+        setNewTplName(null);
+        const next = { ...templates, [name]: templateText };
+        setTemplates(next);
+        setCurrentTemplateName(name);
+        localStorage.setItem('app_templates', JSON.stringify(next));
     };
 
     const handleTemplateChange = (e) => {
@@ -164,15 +1050,28 @@ function App() {
                 alert("Excel 處理模組載入失敗，請檢查網路連線。");
                 return;
             }
-            const bstr = evt.target.result;
-            const wb = window.XLSX.read(bstr, { type: 'binary' });
+            const buffer = evt.target.result;
+            let wb;
+            if (/\.csv$/i.test(file.name)) {
+                // CSV 先自行解碼：優先 UTF-8，失敗則視為 Big5（繁中版 Excel 預設）
+                let text;
+                try {
+                    text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+                } catch (e) {
+                    text = new TextDecoder('big5').decode(buffer);
+                }
+                wb = window.XLSX.read(text, { type: 'string' });
+            } else {
+                wb = window.XLSX.read(buffer, { type: 'array' });
+            }
             const wsname = wb.SheetNames[0];
             const ws = wb.Sheets[wsname];
             const data = window.XLSX.utils.sheet_to_json(ws);
+            sentKeysRef.current.clear(); // 匯入新名單時重新計算傳送狀態
             setExcelData(data);
             setSelectedClassFilter("ALL");
         };
-        reader.readAsBinaryString(file);
+        reader.readAsArrayBuffer(file);
         e.target.value = null;
     };
 
@@ -192,8 +1091,22 @@ function App() {
         excelData.forEach((row, index) => {
             const lowerRow = {};
             Object.keys(row).forEach(k => lowerRow[k.toLowerCase().trim()] = row[k]);
+            // 同一個月同時有 book_count（本數）和 book_score（分數）時，一定取分數；只有 count 欄時才用它
+            const bookKeys = Object.keys(row).filter(k => bookColumnMonth(k) === Number(month));
+            const bookKey = bookKeys.find(k => /score/i.test(k.normalize('NFKC'))) || bookKeys[0];
+            if (bookKey !== undefined) lowerRow[bookScoreCol] = row[bookKey];
 
-            const studentMec = lowerRow['studentmec'] !== undefined ? lowerRow['studentmec'] : (index + 1);
+            // 學號欄名容錯：Student MEC、student_mec、學號 都視為 studentMec
+            const mecKey = ['studentmec', '學號', '学号', 'id']
+                .map(name => Object.keys(row).find(k => k.normalize('NFKC').replace(/[\s_]/g, '').toLowerCase() === name))
+                .find(k => k !== undefined);
+            if (mecKey !== undefined) lowerRow['studentmec'] = row[mecKey];
+            // 學號一律五碼：Excel 常把開頭的 0 吃掉，純數字不足五碼時補回
+            let studentMec = lowerRow['studentmec'] !== undefined ? lowerRow['studentmec'] : (index + 1);
+            if (lowerRow['studentmec'] !== undefined && /^\d{1,4}$/.test(String(studentMec).trim())) {
+                studentMec = String(studentMec).trim().padStart(5, '0');
+                lowerRow['studentmec'] = studentMec;
+            }
             const studentName = String(lowerRow['studentname'] || lowerRow['name'] || `學員 ${index + 1}`).trim();
             const englishName = String(lowerRow['englishname'] || lowerRow['en_name'] || '').trim();
             const studentClass = String(lowerRow['class'] || '預設班級').trim();
@@ -229,6 +1142,10 @@ function App() {
             let currentText = templateText;
             currentText = currentText.replace(pattern, (match, p1, p2) => {
                 let varName = (p1 || p2).trim().toLowerCase();
+                if (varName === '姓名') return studentName;
+                if (varName === '英文名') return englishName;
+                if (varName === '班級') return studentClass;
+                varName = { '小考分數': 'test_score', '小說分數': 'bookscore' }[varName] || varName;
                 let targetCol = varName.includes('bookscore') || varName.includes('book_score') ? bookScoreCol : varName;
                 if (lowerRow[targetCol] !== undefined) return String(lowerRow[targetCol]);
                 if (targetCol === bookScoreCol && lowerRow[`book_score(${month})`] !== undefined) {
@@ -236,6 +1153,14 @@ function App() {
                 }
                 return row[(p1 || p2).trim()] !== undefined ? String(row[(p1 || p2).trim()]) : '';
             });
+
+            const note = String(lowerRow['老師留言'] ?? '').trim();
+            if (note && !templateText.includes('{老師留言}')) {
+                currentText += `\n\n${note}`;
+            }
+
+            const baseText = currentText; // 不含署名，改署名時「已傳送」標記仍保留
+            if (signature.trim()) currentText += `\n\nby ${signature.trim()}`;
 
             newResults.push({
                 studentMec,
@@ -246,7 +1171,8 @@ function App() {
                 bookScore, passBookScore,
                 isTestPassed, isBookPassed,
                 generatedText: currentText,
-                processed: false
+                baseText,
+                processed: sentKeysRef.current.has(sentKey({ studentClass, studentMec, studentName, baseText }))
             });
         });
 
@@ -259,7 +1185,17 @@ function App() {
         if (excelData.length > 0) {
             reloadData();
         }
-    }, [excelData, templateText, month, defaultTest, defaultBook, isBroadcast, filterTest, filterBook, standards]);
+    }, [excelData, templateText, month, defaultTest, defaultBook, isBroadcast, filterTest, filterBook, standards, signature]);
+
+    // 選定月份找不到讀本欄位時，提示老師（否則分數會全部當成 0）
+    const bookColumnWarning = useMemo(() => {
+        if (excelData.length === 0) return "";
+        const headers = [...new Set(excelData.flatMap(row => Object.keys(row)))];
+        if (headers.some(h => bookColumnMonth(h) === Number(month))) return "";
+        const found = headers.filter(h => bookColumnMonth(h) !== null);
+        return `⚠️ 檔案裡沒有 ${month} 月的小說分數欄 BookScore(${month})，目前分數都當成 0。` +
+            (found.length ? `檔案裡有：${found.join('、')}，請確認上方月份。` : '請確認 Excel 第一列的欄名。');
+    }, [excelData, month]);
 
     // 依班級群組區分顯示的篩選清單
     const availableClassGroups = useMemo(() => {
@@ -297,6 +1233,7 @@ function App() {
 
     const handleCopy = async (targetItem) => {
         await executeCopy(targetItem.generatedText);
+        sentKeysRef.current.add(sentKey(targetItem));
         setResults(prev => prev.map(item => 
             item === targetItem ? { ...item, processed: true } : item
         ));
@@ -310,79 +1247,64 @@ function App() {
         alert(`已將「${groupLabel}」共 ${displayedResults.length} 筆生成內容複製到剪貼簿！`);
     };
 
-// --- 縮網址功能 (使用 clck.ru 官方短網址，網域簡短無個人資訊且直接跳轉無確認頁) ---
-        const handleShortenUrl = async () => {
-            const rawUrl = longUrl.trim();
-            if (!rawUrl) {
-                alert("請先貼上要縮短的長網址！");
-                return;
-            }
-            const formattedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+// --- 縮網址功能：主要用 spoo.me（實測 Dropbox 連結直接跳轉、無警告頁），備援 clck.ru ---
+    const handleShortenUrl = async () => {
+        const rawUrl = longUrl.trim();
+        if (!rawUrl) {
+            alert("請先貼上要縮短的長網址！");
+            return;
+        }
+        const formattedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
 
-            setIsShortening(true);
-            setShortUrl("");
-            try {
-                // 通道 1：clck.ru 官方原生支援 CORS 介面（極短網域、直接 301 跳轉 Dropbox 無確認頁）
-                const clckRes = await fetch(`https://clck.ru/--?url=${encodeURIComponent(formattedUrl)}`);
-                if (clckRes.ok) {
-                    const clckText = (await clckRes.text()).trim();
-                    if (clckText.startsWith("http")) {
-                        setShortUrl(clckText);
-                        await executeCopy(clckText);
-                        return;
-                    }
-                }
-
-                // 通道 2：備援通道（若遇網路限制時啟用）
-                const fallbackUrl = await new Promise((resolve, reject) => {
-                    const callbackName = `jsonp_cb_${Date.now()}`;
-                    const script = document.createElement("script");
-                    const timeout = setTimeout(() => {
-                        cleanup();
-                        reject(new Error("Request timeout"));
-                    }, 7000);
-
-                    const cleanup = () => {
-                        clearTimeout(timeout);
-                        delete window[callbackName];
-                        if (script.parentNode) script.parentNode.removeChild(script);
-                    };
-
-                    window[callbackName] = (data) => {
-                        cleanup();
-                        if (data && data.shorturl) resolve(data.shorturl);
-                        else reject(new Error(data?.errormessage || "API error"));
-                    };
-
-                    script.src = `https://v.gd/create.php?format=json&url=${encodeURIComponent(formattedUrl)}&callback=${callbackName}`;
-                    script.onerror = () => { cleanup(); reject(new Error("Script load error")); };
-                    document.body.appendChild(script);
-                });
-
-                if (fallbackUrl) {
-                    setShortUrl(fallbackUrl);
-                    await executeCopy(fallbackUrl);
-                }
-            } catch (err) {
-                console.error("Shorten URL error:", err);
-                alert("縮網址服務暫時無法連線，請確認網址格式是否正確，或稍後再試！");
-            } finally {
-                setIsShortening(false);
-            }
+        const viaSpoo = async () => {
+            const res = await fetch("https://spoo.me/", {
+                method: "POST",
+                headers: { Accept: "application/json" },
+                body: new URLSearchParams({ url: formattedUrl })
+            });
+            if (!res.ok) throw new Error(`spoo.me ${res.status}`);
+            const data = await res.json();
+            if (!data.short_url) throw new Error("spoo.me 沒有回傳短網址");
+            return data.short_url.replace(/^http:/, "https:");
         };
-    
+        const viaClck = async () => {
+            const res = await fetch(`https://clck.ru/--?url=${encodeURIComponent(formattedUrl)}`);
+            const text = (await res.text()).trim();
+            if (!res.ok || !text.startsWith("http")) throw new Error(`clck.ru ${res.status}`);
+            return text;
+        };
+
+        setIsShortening(true);
+        setShortUrl("");
+        try {
+            const result = await viaSpoo().catch(viaClck);
+            setShortUrl(result);
+            await executeCopy(result);
+        } catch (err) {
+            console.error("Shorten URL error:", err);
+            alert("縮網址服務暫時無法使用，請直接貼原網址，或稍後再試。");
+        } finally {
+            setIsShortening(false);
+        }
+    };
+
     // --- v2.0.0 新增：輸出/複製 Excel 範本 ---
     const handleExportTemplateExcel = () => {
         const bookCol = `BookScore(${month})`;
-        const sampleRows = [
+        // 依訊息框裡用到的標籤決定欄位；篩選名單需要的欄位一定保留
+        const tags = [...new Set((toChineseTags(templateText).match(/\{[^{}\n]+\}/g) || []).map(t => t.slice(1, -1).trim()))];
+        const builtIn = ["姓名", "班級", "小考分數", "小說分數", "英文名", "老師留言"];
+        const extraCols = tags.filter(t => !builtIn.includes(t) && !/^(studentmec|class|studentname|englishname|test_score|book_?score.*)$/i.test(t));
+        const allRows = [
             {
-                studentMec: "123",
+                studentMec: "01234",
                 class: "150TH",
                 studentName: "周傑倫",
                 englishName: "Jay",
                 test_score: 53,
                 [bookCol]: 3,
-                "加強項目": "小說,小考"
+                "加強項目": "小說,小考",
+                "老師留言": "本週上課很專心，繼續加油！"
             },
             {
                 studentMec: "10450",
@@ -391,11 +1313,15 @@ function App() {
                 englishName: "Hannah",
                 test_score: 84,
                 [bookCol]: 3,
-                "加強項目": "小說,小考"
+                "加強項目": "小說,小考",
+                "老師留言": ""
             }
         ];
 
-        const headers = ["studentMec", "class", "studentName", "englishName", "test_score", bookCol, "加強項目"];
+        const headers = ["studentMec", "class", "studentName",
+            ...(tags.includes("英文名") ? ["englishName"] : []),
+            "test_score", bookCol, ...extraCols, "老師留言"]; // 老師留言有填就會附在訊息最後
+        const sampleRows = allRows.map(r => Object.fromEntries(headers.map(h => [h, r[h] ?? "（請填寫）"])));
         const tsvContent = [
             headers.join("\t"),
             ...sampleRows.map(r => headers.map(h => r[h]).join("\t"))
@@ -404,6 +1330,7 @@ function App() {
 
         if (window.XLSX) {
             const ws = window.XLSX.utils.json_to_sheet(sampleRows, { header: headers });
+            ws['!cols'] = headers.map(h => ({ wch: h === "老師留言" ? 40 : 14 }));
             const wb = window.XLSX.utils.book_new();
             window.XLSX.utils.book_append_sheet(wb, ws, "成績範本");
             window.XLSX.writeFile(wb, `成績匯入範本_${month}月.xlsx`);
@@ -433,11 +1360,11 @@ function App() {
     };
 
     const rightTitle = useMemo(() => {
-        if (isBroadcast) return "2. 全體學生群發名單與即時確認區 (群發模式)：";
-        if (filterTest && filterBook) return "2. 未達標學生名單 (小考或小說未達標)：";
-        if (filterTest) return "2. 小考未達標：";
-        if (filterBook) return "2. 小說未達標：";
-        return "2. 未達標學生名單與即時確認區：";
+        if (isBroadcast) return "全體學生群發名單與即時確認區 (群發模式)：";
+        if (filterTest && filterBook) return "未達標學生名單 (小考或小說未達標)：";
+        if (filterTest) return "小考未達標：";
+        if (filterBook) return "小說未達標：";
+        return "未達標學生名單與即時確認區：";
     }, [isBroadcast, filterTest, filterBook]);
 
     const totalTableWidth = colWidths.action + colWidths.mec + colWidths.class + colWidths.name + colWidths.score + colWidths.preview;
@@ -486,15 +1413,31 @@ function App() {
                 </div>
             </header>
 
+            {/* 分頁切換 */}
+            <nav className="flex gap-2 mb-4">
+                {[["messages", "訊息發送"], ["progress", "班級進度"], ["roster", "名單對照"]].map(([key, label]) => (
+                    <button
+                        key={key}
+                        onClick={() => setPage(key)}
+                        className={`px-4 py-2 rounded-lg text-sm font-bold border ${page === key ? "bg-amber-500 text-slate-900 border-amber-500" : "bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700"}`}
+                    >
+                        {label}
+                    </button>
+                ))}
+            </nav>
+
+            <div className={page === "progress" ? "w-full" : "hidden"}><ProgressTab /></div>
+            <div className={page === "roster" ? "w-full" : "hidden"}><RosterTab /></div>
+
             {/* Main Content Splitter */}
-            <div className="flex flex-col lg:flex-row gap-6 flex-1 w-full">
+            <div className={page === "messages" ? "flex flex-col lg:flex-row gap-6 flex-1 w-full" : "hidden"}>
                 
                 {/* 左側面板 */}
                 <div className="w-full lg:w-96 flex flex-col gap-4 shrink-0 pr-0 lg:pr-2">
                     
                     {/* 模板選擇與編輯 */}
                     <div className="flex flex-col gap-2">
-                        <label className="font-bold text-slate-300">選擇訊息模板：</label>
+                        <label className="font-bold text-slate-300">選一則訊息，可直接修改文字</label>
                         <select 
                             className="bg-slate-800 border border-slate-600 rounded-lg p-2 text-slate-200 outline-none focus:border-amber-500"
                             value={currentTemplateName}
@@ -502,12 +1445,55 @@ function App() {
                         >
                             {Object.keys(templates).map(k => <option key={k} value={k}>{k}</option>)}
                         </select>
+                        {currentTemplateName === "缺席關懷（先打電話）" && (
+                            <p className="text-sm font-bold text-rose-400">📞 一定要先打電話，未接再傳訊息！</p>
+                        )}
                         <textarea 
+                            ref={templateRef}
                             className="bg-slate-800 border border-slate-600 rounded-lg p-3 text-slate-200 h-44 resize-none outline-none focus:border-amber-500 mt-1"
                             value={templateText}
                             onChange={(e) => setTemplateText(e.target.value)}
                         />
+                        <p className="text-xs text-slate-400">點一下插入，產生訊息時會自動換成每位學生的資料：</p>
+                        <div className="flex flex-wrap gap-1.5">
+                            {INSERT_TAGS.map(tag => (
+                                <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={() => insertTag(tag)}
+                                    className="text-xs bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-600 rounded-full px-2.5 py-1 transition-colors"
+                                >
+                                    ＋ {tag}
+                                </button>
+                            ))}
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setNewTplName("我的訊息")}
+                            className="flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-900 rounded-lg py-2 text-sm font-bold transition-colors"
+                        >
+                            <SaveIcon size={15} /> 存成我的訊息
+                        </button>
+                        {newTplName !== null && (
+                            <div className="col-span-full flex flex-wrap items-center gap-2 text-sm">
+                                <input autoFocus value={newTplName} onChange={(e) => setNewTplName(e.target.value)}
+                                    onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && saveAsMyTemplate()}
+                                    className="flex-1 min-w-0 bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+                                <button type="button" onClick={saveAsMyTemplate} className="bg-amber-500 text-slate-900 font-bold rounded px-3 py-1">
+                                    {templates[newTplName.trim()] !== undefined ? "覆蓋儲存" : "儲存"}
+                                </button>
+                                <button type="button" onClick={() => setNewTplName(null)} className="text-slate-400">取消</button>
+                            </div>
+                        )}
                     </div>
+
+                    {/* 署名 */}
+                    <label className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex items-center gap-2 text-sm">
+                        <span className="shrink-0 text-slate-300">署名　by</span>
+                        <input value={signature} placeholder="你的名字（留空就不加）"
+                            onChange={(e) => { setSignature(e.target.value); localStorage.setItem('app_signature', e.target.value); }}
+                            className="flex-1 min-w-0 bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+                    </label>
 
                     {/* 參數設定區 */}
                     <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col gap-3.5">
@@ -548,6 +1534,7 @@ function App() {
                                 ))}
                             </select>
                         </div>
+                        {bookColumnWarning && <p className="text-xs text-rose-400 leading-relaxed">{bookColumnWarning}</p>}
 
                         <div className="flex items-center gap-2">
                             <label className="text-xs text-slate-400 whitespace-nowrap">預設小考:</label>
@@ -881,7 +1868,7 @@ function App() {
 
             {/* 聚光燈引導式教學彈窗 */}
             {showTour && (
-                <SpotlightTourModal onClose={handleCloseTour} />
+                <SpotlightTourModal onClose={handleCloseTour} steps={page === "progress" ? PROGRESS_TOUR_STEPS : page === "roster" ? ROSTER_TOUR_STEPS : undefined} />
             )}
 
             {/* 🚨 操作說明 & 常見問題 Q&A Modal */}
@@ -1053,11 +2040,49 @@ function HelpModal({ onClose }) {
 }
 
 // --- 聚光燈引導式教學彈窗組件 ---
-function SpotlightTourModal({ onClose }) {
+const PROGRESS_TOUR_STEPS = [
+    {
+        targetId: "tour-step-sync", icon: "🔄", title: "第一步：跨電腦同步（選用）",
+        desc: "不設定時，紀錄只存在這台電腦。按「同步設定」貼上 Apps Script 網址與密碼，換電腦就能看到同一份進度。",
+        tip: "只同步班級排程、完成打勾與資料發放狀態，不含學生個資。第一台請用資料最正確的電腦連線。"
+    },
+    {
+        targetId: "tour-step-schedule-row", icon: "📅", title: "第二步：勾選每週進度",
+        desc: "每班一列，每個色塊代表一週。完成就點一下打勾，再點一次取消；左邊可以改第一週日期，按 ✕ 再確認可刪除班級。",
+        tip: "滑鼠停在色塊上可看該週工作。白線是今天，紅線是試用期限。"
+    },
+    {
+        targetId: "tour-step-add-class", icon: "➕", title: "第三步：新增班級",
+        desc: "輸入班級名稱、選 300 段以下或以上、填第一週日期，再按「加入排程」。",
+        tip: "新班級也會自動出現在下面的資料發放表。"
+    },
+    {
+        targetId: "tour-step-plan", icon: "✏️", title: "第四步：自訂排程內容",
+        desc: "展開後可以改排程名稱、期限和每週工作，也能加減週數、新增或刪除分組、把班級移到別組。班級名稱直接在排程左邊點了改。",
+        tip: "輸入完點其他地方就會儲存。"
+    },
+    {
+        targetId: "tour-step-progress-history", icon: "🕘", title: "第五步：歷史紀錄",
+        desc: "修改前的版本會自動保留，也可以加備註手動儲存。按「還原」再確認，就回到那個版本。",
+        tip: "歷史紀錄最多 30 筆，只存在這台電腦。"
+    },
+    {
+        targetId: "tour-step-add-material", icon: "📄", title: "第六步：新增要發的資料",
+        desc: "輸入回條、傳單或說明書的名稱。需要收回的資料，先勾「需要收回」再按新增。",
+        tip: "例如：家長試用回條、AI Speak 方案傳單。"
+    },
+    {
+        targetId: "tour-step-materials", icon: "✅", title: "第七步：記錄發放與回收",
+        desc: "點各班的按鈕切換狀態：未發 → 已發；回條類再點一次是已收齊。班級名稱下面顯示完成幾項。",
+        tip: "班級多的時候，表格可以左右捲動。"
+    }
+];
+
+function SpotlightTourModal({ onClose, steps }) {
     const [step, setStep] = useState(0);
     const [targetRect, setTargetRect] = useState(null);
 
-    const tourSteps = [
+    const tourSteps = steps || [
         {
             targetId: "tour-step-export",
             icon: "📥",
@@ -1152,7 +2177,7 @@ function SpotlightTourModal({ onClose }) {
         }
 
         // 桌面版寬螢幕 (>= 1024px)
-        if (winW >= 1024) {
+        if (winW >= 1024 && targetRect.width < winW * 0.6) {
             if (targetRect.left < winW * 0.45) {
                 const safeTop = Math.max(margin, Math.min(targetRect.top - 20, winH - estCardH - margin));
                 const safeLeft = Math.min(targetRect.left + targetRect.width + 20, winW - cardW - margin);

@@ -18,7 +18,7 @@
   - 支援視覺化新增、編輯與刪除不同班級群組（例如 `150TH`、`200TH`、`300TU`），並獨立設定各班小考與小說達標門檻。
   - 右側預覽區新增「**班級群組區分**」切換頁籤，可單獨檢視特定班級名單並一鍵複製該班級的所有通知訊息。
 - **🔗 內建縮網址 URL 小工具**：
-  - 支援將長網址（如 Google 表單、線上測驗連結）一鍵縮短（整合 `is.gd` 與 `TinyURL` 雙重備援）並自動複製到剪貼簿，還可直接點擊「插入模板」加入訊息尾端。
+  - 支援將長網址（如 Google 表單、線上測驗連結）一鍵縮短（網頁版使用 `spoo.me`／`clck.ru`，桌面版使用 `is.gd`／`TinyURL`，皆有備援）並自動複製到剪貼簿，還可直接點擊「插入模板」加入訊息尾端。
 - **📥 一鍵輸出／複製標準 Excel 範本**：
   - 內建標準範本產生器，點擊即可下載對應月份的 `.xlsx` 範例檔，並同步將欄位格式複製到剪貼簿，方便直接在 Excel 或 Google 試算表中按 `Ctrl+V` 貼上建立名單。
 - **🎯 按鈕化篩選與全體群發模式**：
@@ -40,7 +40,7 @@
 - **🚀 自動化 CI/CD 部署**:
   - 導入 GitHub Actions 與 GitHub Pages，讓網頁版程式碼推播後即可自動發布更新
 - **📊 欄位彈性與一致性對應**：
-  - 全面整合 `studentMec`（學號/項次）、`studentName`（中文姓名）、`englishName`（英文名）與 `BookCount(月份)` 讀本追蹤欄位
+  - 全面整合 `studentMec`（學號/項次）、`studentName`（中文姓名）、`englishName`（英文名）與 `BookScore(月份)` 讀本追蹤欄位
 - **⚙️ 本機與歷史資料保存**：
   - 延續穩定可靠的 LocalStorage 狀態管理與歷史紀錄備份功能，換裝置也不怕資料丟失
     
@@ -48,7 +48,7 @@
 
 - **📊 Excel 智慧解析與動態月份對應**：
   - 支援上傳 `.xlsx` 、 `.xls`、`.csv` 和 `.json`檔案
-  - 動態對應 1~12 月讀本小說成績（自動比對 `BookCount(月份)` 欄位）
+  - 動態對應 1~12 月讀本小說成績（自動比對 `BookScore(月份)` 欄位）
 
 - **🎯 彈性過濾與條件篩選**：
   - **預設未達標**：自動比對小考與小說成績是否符合班級標準
@@ -120,7 +120,7 @@ pyinstaller --noconsole --onefile --icon=icon.png app.py
 
 小工具會自動忽略欄位名稱大小寫，建議第一列標題欄位如下（亦可直接點擊工具內的「**輸出/複製 Excel 範本**」產生）：
 
-| studentMec | class | studentName | englishName | test_score | BookCount(11) |
+| studentMec | class | studentName | englishName | test_score | BookScore(11) |
 | --- | --- | --- | --- | --- | --- |
 | 0123 | 150TH | 周傑倫 | Jay | 53 | 4 |
 | 2413 | 150TH | 蔡伊琳 | Jolin | 97 | 6 |
@@ -144,7 +144,7 @@ pyinstaller --noconsole --onefile --icon=icon.png app.py
 
 ## 🛠️ 技術堆疊 (Tech Stack)
 
-* **網頁端 (Web)**：HTML5, React 18, Tailwind CSS, SheetJS (XLSX), is.gd / TinyURL API
+* **網頁端 (Web)**：HTML5, React 18, Tailwind CSS, SheetJS (XLSX), spoo.me / clck.ru API
 * **桌面端 (Desktop)**：Python 3, PyQt6, Pandas, Openpyxl, PyInstaller
 
 ---
