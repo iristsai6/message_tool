@@ -857,7 +857,7 @@ function RosterPicker({ label, hint, onLoad }) {
 const DOUBLE_SURNAMES = ['歐陽', '司馬', '上官', '諸葛', '司徒', '皇甫', '范姜', '張簡', '欧阳', '司马', '诸葛', '张简'];
 const surnameOf = (name) => DOUBLE_SURNAMES.find(x => name.startsWith(x)) || [...name][0] || "";
 
-function CopyButton({ text, what, label = "複製" }) {
+function CopyButton({ text, what, label = "複製", skipTab }) {
     const [state, setState] = useState("");
     useEffect(() => { setState(""); }, [text]);
     const copy = async () => {
@@ -875,7 +875,7 @@ function CopyButton({ text, what, label = "複製" }) {
         setTimeout(() => setState(""), 1500);
     };
     return (
-        <button type="button" onClick={copy} disabled={!text} aria-label={`複製${what} ${text}`}
+        <button type="button" onClick={copy} tabIndex={skipTab ? -1 : 0} disabled={!text} aria-label={`複製${what} ${text}`}
             className="text-xs rounded border border-slate-600 px-2 py-1 text-sky-300 hover:bg-slate-700 whitespace-nowrap disabled:opacity-40">
             {state || label}
         </button>
@@ -1140,7 +1140,7 @@ function RosterTab() {
                                                         <React.Fragment key={f}>
                                                             <input data-col={f} onKeyDown={moveDownOnEnter} aria-label={`修正後${label}`} value={fixed(r)[f]} onChange={(e) => setFix(r, { [f]: e.target.value })}
                                                                 className={`${w} bg-slate-900 border border-slate-600 rounded px-2 py-1`} />
-                                                            {f === "id" && <CopyButton text={fixed(r).id} what="學號" />}
+                                                            {f === "id" && <CopyButton text={fixed(r).id} what="學號" skipTab />}
                                                         </React.Fragment>
                                                     ))}
                                                     {months.map(m => (
