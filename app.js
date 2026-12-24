@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.0.2";
+const APP_VERSION = "v3.0.3";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -155,7 +155,6 @@ function ScheduleChart({ plan, rows, onChange, onRename }) {
 
     return (
         <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col gap-3">
-            <h2 className="font-bold text-slate-200">{plan.title}</h2>
             {late.map(({ g, names }) => (
                 <p key={g.title} className="text-sm text-rose-300">⚠️ {names.join("、")} 的第 {g.steps.length} 週晚於{g.title}試用期限 {shortDate(dayNo(g.end))}。</p>
             ))}
@@ -361,6 +360,8 @@ function HistoryPanel({ data, onRestore }) {
 // --- 班級進度的儲存與跨電腦同步（Google Apps Script，程式在 gas/Code.gs） ---
 const MATERIALS_KEY = 'app_materials';
 const PLAN_KEY = 'app_schedule_plan';
+const EXTRA_KEY = 'app_extra_activities'; // 第二個以後的活動：[{ id, plan, schedule }]
+const COLLAPSED_KEY = 'app_schedule_collapsed'; // 收合中的活動，只存在這台電腦
 const SYNC_KEY = 'app_sync_config'; // { url, password }，只存在各台電腦的瀏覽器
 const SYNC_INTERVAL = 30000;
 
@@ -370,12 +371,14 @@ const readJson = (key, fallback) => {
 const loadLocalProgress = () => ({
     schedule: readJson(SCHEDULE_KEY, DEFAULT_SCHEDULE),
     materials: readJson(MATERIALS_KEY, []),
-    plan: readJson(PLAN_KEY, DEFAULT_PLAN)
+    plan: readJson(PLAN_KEY, DEFAULT_PLAN),
+    extra: readJson(EXTRA_KEY, [])
 });
 const saveLocalProgress = (data) => {
     localStorage.setItem(SCHEDULE_KEY, JSON.stringify(data.schedule));
     localStorage.setItem(MATERIALS_KEY, JSON.stringify(data.materials));
     localStorage.setItem(PLAN_KEY, JSON.stringify(data.plan || DEFAULT_PLAN));
+    localStorage.setItem(EXTRA_KEY, JSON.stringify(data.extra || []));
 };
 
 async function callSync(config, body) {
@@ -521,30 +524,95 @@ function SyncPanel({ config, status, onConnect, onRefresh }) {
     );
 }
 
+// 新活動的起始內容：一個分組、六週，班級自己加
+const newActivity = (title) => {
+    const end = new Date(Date.now() + 42 * 86400000).toLocaleDateString("sv-SE");
+    const steps = [1, 2, 3, 4, 5, 6].map(n => [`第 ${n} 週`, "請填寫工作內容"]);
+    return { id: `a${Date.now()}`, plan: { title, groups: { all: { title: "全部班級", end, steps } } }, schedule: [] };
+};
+
+// --- 一個活動一區，可以收合 ---
+function ActivitySection({ plan, rows, open, onToggle, onChange, onRename, onDelete }) {
+    return (
+        <section className="flex flex-col gap-3 border border-slate-700 rounded-xl p-2">
+            <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={onToggle} aria-expanded={open} className="flex-1 text-left font-bold text-amber-400 px-2 py-1">
+                    {open ? "▼" : "▶"} {plan.title}
+                    <span className="ml-2 text-xs font-normal text-slate-400">{rows.length} 個班</span>
+                </button>
+                {onDelete && <ConfirmButton label="刪除活動" confirmLabel="確定刪除活動" onConfirm={onDelete} />}
+            </div>
+            {open && (
+                <React.Fragment>
+                    <ScheduleChart plan={plan} rows={rows} onChange={(fn) => onChange(d => ({ ...d, schedule: fn(d.schedule) }))} onRename={onRename} />
+                    <PlanEditor plan={plan} rows={rows} onChange={onChange} />
+                </React.Fragment>
+            )}
+        </section>
+    );
+}
+
 function ProgressTab() {
     const { data, change, config, connect, status, refresh } = useSharedProgress();
-    const changeSchedule = (fn) => change(d => ({ ...d, schedule: fn(d.schedule) }));
     const changeMaterials = (fn) => change(d => ({ ...d, materials: fn(d.materials) }));
     const plan = data.plan || DEFAULT_PLAN;
-    const changePlan = (fn) => change(d => fn({ ...d, plan: d.plan || DEFAULT_PLAN }));
-    // 改班級名稱時，資料發放的紀錄一起搬過去
-    const renameClass = (from, to) => change(d => d.schedule.some(r => r.name === to) ? d : ({
-        ...d,
-        schedule: d.schedule.map(r => r.name === from ? { ...r, name: to } : r),
-        materials: d.materials.map(i => {
-            if (!(from in i.status)) return i;
-            const { [from]: value, ...rest } = i.status;
-            return { ...i, status: { ...rest, [to]: value } };
-        })
-    }));
+    const extra = data.extra || [];
+    const [collapsed, setCollapsed] = useState(() => readJson(COLLAPSED_KEY, []));
+    const [activityName, setActivityName] = useState("");
+    const toggle = (id) => {
+        const next = collapsed.includes(id) ? collapsed.filter(c => c !== id) : [...collapsed, id];
+        localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
+        setCollapsed(next);
+    };
+    // 第一個活動沿用原本的資料位置，其他活動放在 extra
+    const changeMain = (fn) => change(d => fn({ ...d, plan: d.plan || DEFAULT_PLAN }));
+    const changeExtra = (id) => (fn) => change(d => ({ ...d, extra: (d.extra || []).map(a => a.id === id ? fn(a) : a) }));
+    const addActivity = (e) => {
+        e.preventDefault();
+        if (!activityName.trim()) return;
+        const item = newActivity(activityName.trim());
+        change(d => (d.extra || []).some(a => a.id === item.id) ? d : { ...d, extra: [...(d.extra || []), item] });
+        setActivityName("");
+    };
+    const removeActivity = (id) => {
+        addHistory(data, "刪除活動前");
+        change(d => ({ ...d, extra: (d.extra || []).filter(a => a.id !== id) }));
+    };
+    // 改班級名稱時，資料發放的紀錄一起搬過去；別的活動還在用舊名稱時改成複製
+    const renameClass = (activityId) => (from, to) => change(d => {
+        const rename = (rows) => rows.some(r => r.name === to) ? rows : rows.map(r => r.name === from ? { ...r, name: to } : r);
+        const next = activityId
+            ? { ...d, extra: (d.extra || []).map(a => a.id === activityId ? { ...a, schedule: rename(a.schedule) } : a) }
+            : { ...d, schedule: rename(d.schedule) };
+        const stillUsed = [next.schedule, ...(next.extra || []).map(a => a.schedule)].some(rows => rows.some(r => r.name === from));
+        return {
+            ...next,
+            materials: d.materials.map(i => {
+                if (!(from in i.status) || to in i.status) return i;
+                const { [from]: value, ...rest } = i.status;
+                return { ...i, status: { ...(stillUsed ? i.status : rest), [to]: value } };
+            })
+        };
+    });
+    const classes = [...new Set([data.schedule, ...extra.map(a => a.schedule)].flatMap(rows => rows.map(r => r.name)))];
     return (
         <div className="flex flex-col gap-4 w-full">
             <SyncPanel config={config} status={status} onConnect={connect} onRefresh={refresh} />
-            <ScheduleChart plan={plan} rows={data.schedule} onChange={changeSchedule} onRename={renameClass} />
-            <PlanEditor plan={plan} rows={data.schedule} onChange={changePlan} />
-            <HistoryPanel data={data} onRestore={(old) => change(() => old)} />
+            <ActivitySection plan={plan} rows={data.schedule} open={!collapsed.includes("main")} onToggle={() => toggle("main")}
+                onChange={changeMain} onRename={renameClass(null)} />
+            {extra.map(a => (
+                <ActivitySection key={a.id} plan={a.plan} rows={a.schedule} open={!collapsed.includes(a.id)} onToggle={() => toggle(a.id)}
+                    onChange={changeExtra(a.id)} onRename={renameClass(a.id)} onDelete={() => removeActivity(a.id)} />
+            ))}
+            <form onSubmit={addActivity} className="flex flex-wrap items-center gap-2 text-sm">
+                <input value={activityName} onChange={(e) => setActivityName(e.target.value)} placeholder="新活動名稱，例如：寒假閱讀營"
+                    className="flex-1 min-w-[12rem] max-w-xs bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+                <button type="submit" className="bg-amber-500 text-slate-900 font-bold rounded px-3 py-1">＋ 新增活動</button>
+            </form>
+            {/* 舊的歷史紀錄沒有其他活動，還原時保留現在的 */}
+            <HistoryPanel data={data} onRestore={(old) => change(d => ({ ...old, extra: old.extra || d.extra || [] }))} />
             <h2 className="font-bold text-slate-200">資料發放與回收</h2>
-            <MaterialsTab classes={data.schedule.map(r => r.name)} items={data.materials} onChange={changeMaterials} />
+            <MaterialsTab classes={classes} items={data.materials} onChange={changeMaterials} />
         </div>
     );
 }
@@ -2257,43 +2325,48 @@ function HelpModal({ onClose }) {
             a: "可以。到「班級進度」的歷史紀錄，找到要的版本按「還原」再確認。最多保留 30 筆，只存在這台電腦；開啟同步時，還原會覆蓋大家看到的進度。"
         },
         {
+            cat: "班級進度",
+            q: "Q11：有另一個活動，可以分開排嗎？",
+            a: "可以。在「班級進度」下方輸入活動名稱按「新增活動」，每個活動有自己的班級、分組和每週內容。點活動標題可收合；第一個活動不能刪除，但可以改名或收合。"
+        },
+        {
             cat: "名單對照",
-            q: "Q11：名單對照要怎麼放資料？",
+            q: "Q12：名單對照要怎麼放資料？",
             a: "① 實際學生名單：從試算表複製後直接貼上，或選檔案，沒有學號也可以。② 資料庫名單：上傳下載的 CSV 或 Excel。兩份都有同一個月份的 BookScore(月份) 欄，才會比對小說分數。"
         },
         {
             cat: "名單對照",
-            q: "Q12：實際名單的姓名是「王O明」，可以比對嗎？",
+            q: "Q13：實際名單的姓名是「王O明」，可以比對嗎？",
             a: "可以。O、○ 會當成任意一個字，沒有學號時用姓名加英文名配對。同班有相似姓名時，請確認英文名是否正確。"
         },
         {
             cat: "名單對照",
-            q: "Q13：「資料庫沒有」的學生要怎麼處理？",
+            q: "Q14：「資料庫沒有」的學生要怎麼處理？",
             a: "用旁邊的「複製姓」或「複製英文名」到「學員明細」查學號，查到後填進「修正後」欄。名單上完全沒有的學生，可以用上方的「新增學生」加入。"
         },
         {
             cat: "名單對照",
-            q: "Q14：名單對照怎麼快速修改資料？",
+            q: "Q15：名單對照怎麼快速修改資料？",
             a: "在「修正後」欄：按 Enter 往下一列，Shift＋Enter 往上一列，Tab 往右一格。"
         },
         {
             cat: "名單對照",
-            q: "Q15：重新整理網頁後，名單對照的資料不見了？",
+            q: "Q16：重新整理網頁後，名單對照的資料不見了？",
             a: "目前比對中的名單不會自動保留。離開前請按「儲存紀錄」（匯出時也會自動留一筆），之後在下方歷史紀錄按「載回修改」。"
         },
         {
             cat: "名單對照",
-            q: "Q16：名單對照匯出的 Excel 為什麼姓名是「王O明」？",
+            q: "Q17：名單對照匯出的 Excel 為什麼姓名是「王O明」？",
             a: "為了保護學生個資，匯出檔和歷史紀錄中的姓名都會去識別化；學號保留完整，可以用學號對回資料庫。"
         },
         {
             cat: "共用問題",
-            q: "Q17：換一台電腦或改用其他瀏覽器開啟，自訂模板與歷史紀錄不見了？",
+            q: "Q18：換一台電腦或改用其他瀏覽器開啟，自訂模板與歷史紀錄不見了？",
             a: "網頁版的自訂模板、班級門檻、署名與歷史紀錄都存在「目前這個瀏覽器的本機空間（LocalStorage）」中。只有「班級進度」在開啟跨電腦同步後會上傳（排程與資料發放狀態，不含學生個資），其他資料不會同步。請固定使用同一台電腦與瀏覽器操作，並避免在無痕模式使用或手動清除瀏覽器網站資料。"
         },
         {
             cat: "共用問題",
-            q: "Q18：上傳 Excel 時跳出「Excel 處理模組載入失敗」或縮網址功能無反應？",
+            q: "Q19：上傳 Excel 時跳出「Excel 處理模組載入失敗」或縮網址功能無反應？",
             a: "網頁版需透過網路載入 Excel 解析套件（SheetJS）與連線至縮網址服務。請確認網路連線正常，並按 Ctrl + F5（Mac 為 Cmd + Shift + R）強制重新整理網頁；若學校或公司防火牆阻擋外部 CDN，建議切換至手機熱點測試。"
         }
     ];
@@ -2354,7 +2427,7 @@ function HelpModal({ onClose }) {
                         <h3 className="font-bold text-amber-400 text-sm">🧭 操作說明：三個分頁怎麼用</h3>
                         {[
                             ["訊息發送", ["按「輸出Excel 範本」，照欄位填好成績後上傳。", "選月份、訊息內容和篩選條件，必要時填署名。", "在右邊按「複製訊息」逐一傳給家長，傳過的會標記「已傳送」。"]],
-                            ["班級進度", ["每完成一週就點色塊打勾；可新增班級、修改排程內容。", "「資料發放與回收」記錄各班回條、傳單的狀態。", "要跨電腦看同一份進度時，再開啟同步。"]],
+                            ["班級進度", ["每完成一週就點色塊打勾；可新增班級、修改排程內容。", "按「新增活動」可另外開一套排程；點活動標題可收合。", "「資料發放與回收」記錄各班回條、傳單的狀態。", "要跨電腦看同一份進度時，再開啟同步。"]],
                             ["名單對照", ["放入實際名單和資料庫名單。", "先看「有問題」的學生，查學號、在「修正後」欄修改或新增學生。", "按「匯出 Excel」，要回頭修改就用下方歷史紀錄的「載回修改」。"]]
                         ].map(([tab, steps]) => (
                             <div key={tab}>
