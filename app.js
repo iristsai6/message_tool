@@ -652,9 +652,49 @@ const headerKey = (h) => String(h ?? '').normalize('NFKC').replace(/[\s_]/g, '')
 const cellText = (v) => String(v ?? '').normalize('NFKC').trim();
 const sameText = (a, b) => a.replace(/\s/g, '').toLowerCase() === b.replace(/\s/g, '').toLowerCase();
 
-// 在前 10 列裡找有「學號」欄的那一列當標題列
+// 姓名比對：實際名單常把中間字遮成 O／○，遮住的字視為相符
+const isMask = (c) => 'Oo○〇◯*'.includes(c);
+const sameName = (a, b) => {
+    const x = [...a.replace(/\s/g, '')], y = [...b.replace(/\s/g, '')];
+    if (!/[\u3400-\u9fff]/.test(a)) return sameText(a, b);
+    return x.length === y.length && x.every((c, i) => c === y[i] || isMask(c) || isMask(y[i]));
+};
+const hasMask = (name) => /[\u3400-\u9fff]/.test(name) && [...name].some(isMask);
+
+// 中文姓名去識別化：只留頭尾字，兩個字只留姓
+const maskName = (name) => {
+    const c = [...name];
+    if (c.length < 2 || !/[\u3400-\u9fff]/.test(name)) return name;
+    return c.length === 2 ? `${c[0]}O` : `${c[0]}${'O'.repeat(c.length - 2)}${c[c.length - 1]}`;
+};
+
+// 沒有標題列時，依內容猜哪一欄是學號、姓名、英文名
+function guessColumns(rows) {
+    const tests = { id: /^\d{4,5}$/, name: /^(?=.*[\u3400-\u9fff])[\u3400-\u9fffOo○〇◯*]{2,5}$/, en: /^[A-Za-z][A-Za-z .'-]*$/ };
+    const width = Math.max(0, ...rows.map(r => r.length));
+    const col = {};
+    Object.entries(tests).forEach(([field, re]) => {
+        for (let i = 0; i < width; i++) {
+            const cells = rows.map(r => cellText(r[i])).filter(Boolean);
+            if (cells.length && cells.filter(c => re.test(c)).length >= cells.length * 0.8) { col[field] = i; break; }
+        }
+    });
+    return col.name !== undefined && col.en !== undefined ? col : null;
+}
+
+// 在前 10 列裡找標題列：要有學號＋姓名（或英文名），或姓名＋英文名
 function parseRoster(sheet) {
     const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    const build = (h, col, scoreCols, months) => ({
+        col, months,
+        list: rows.slice(h + 1).map((r, i) => {
+            const get = (f) => col[f] === undefined ? '' : cellText(r[col[f]]);
+            let id = get('id');
+            if (/^\d{1,4}$/.test(id)) id = id.padStart(5, '0');
+            const scores = Object.fromEntries(months.map(m => [m, cellText(r[scoreCols[m]])]));
+            return { row: h + i + 2, id, name: get('name'), en: get('en'), cls: get('cls'), scores };
+        }).filter(r => r.id || r.name || r.en)
+    });
     for (let h = 0; h < Math.min(rows.length, 10); h++) {
         const heads = rows[h].map(headerKey);
         const col = {};
@@ -662,48 +702,96 @@ function parseRoster(sheet) {
             const found = names.map(n => heads.indexOf(n)).find(i => i >= 0);
             if (found !== undefined) col[field] = found;
         });
-        if (col.id === undefined || (col.name === undefined && col.en === undefined)) continue;
-        const list = rows.slice(h + 1).map((r, i) => {
-            const get = (f) => col[f] === undefined ? '' : cellText(r[col[f]]);
-            let id = get('id');
-            if (/^\d{1,4}$/.test(id)) id = id.padStart(5, '0');
-            return { row: h + i + 2, id, name: get('name'), en: get('en'), cls: get('cls') };
-        }).filter(r => r.id || r.name || r.en);
-        return { list, col };
+        const hasName = col.name !== undefined, hasEn = col.en !== undefined;
+        if (!((col.id !== undefined && (hasName || hasEn)) || (hasName && hasEn))) continue;
+        // 小說分數欄：BookScore(11) 這類；同一個月同時有 count 和 score 時用 score
+        const scoreCols = {};
+        rows[h].forEach((title, i) => {
+            const m = bookColumnMonth(title);
+            if (m !== null && (scoreCols[m] === undefined || /score/i.test(String(title).normalize('NFKC')))) scoreCols[m] = i;
+        });
+        return build(h, col, scoreCols, Object.keys(scoreCols).map(Number).sort((a, b) => a - b));
     }
-    return { error: "找不到標題列。需要有「學號（或 id、studentMec）」，以及姓名或英文名欄位。" };
+    const guessed = guessColumns(rows);
+    if (guessed) return build(-1, guessed, {}, []);
+    return { error: "看不懂這個工作表。需要有學號加姓名（或英文名），或是姓名加英文名兩欄。" };
 }
 
+const sameScore = (a, b) => a === b || (a !== '' && b !== '' && Number(a) === Number(b));
+const scoreNote = (a, d, months) => months.filter(m => !sameScore(a.scores[m], d.scores[m]))
+    .map(m => `${m}月小說分數不同（實際 ${a.scores[m] || '未填'}／資料庫 ${d.scores[m] || '未填'}）`);
+
 function compareRosters(actual, db) {
+    // 兩份都有的月份才比分數
+    const months = actual.months.filter(m => db.months.includes(m));
     const out = [];
     const group = (list) => list.reduce((m, r) => (r.id ? m.set(r.id, [...(m.get(r.id) || []), r]) : m), new Map());
     const A = group(actual.list), D = group(db.list);
     const onlyA = [], onlyD = [];
     [["實際名單", actual.list, A], ["資料庫", db.list, D]].forEach(([label, list, map]) => {
-        list.filter(r => !r.id).forEach(r => out.push({ type: "缺學號", note: `${label}第 ${r.row} 列`, a: label === "實際名單" ? r : null, d: label === "資料庫" ? r : null }));
+        const source = label === "實際名單" ? actual : db;
+        if (source.col.id !== undefined) list.filter(r => !r.id).forEach(r => out.push({ type: "缺學號", note: `${label}第 ${r.row} 列`, a: label === "實際名單" ? r : null, d: label === "資料庫" ? r : null }));
         map.forEach((rs) => { if (rs.length > 1) out.push({ type: "學號重複", note: `${label}第 ${rs.map(r => r.row).join('、')} 列`, a: label === "實際名單" ? rs[0] : null, d: label === "資料庫" ? rs[0] : null }); });
     });
-    A.forEach(([a], id) => {
-        if (!D.has(id)) { onlyA.push(a); return; }
-        const d = D.get(id)[0];
+    const pair = (a, d) => {
         // 兩邊都有該欄位才比較
         const diff = [["name", "姓名"], ["en", "英文名"]]
-            .filter(([f]) => actual.col[f] !== undefined && db.col[f] !== undefined && !sameText(a[f], d[f]))
+            .filter(([f]) => actual.col[f] !== undefined && db.col[f] !== undefined && !(f === "name" ? sameName : sameText)(a[f], d[f]))
             .map(([, label]) => label);
-        out.push({ type: diff.length ? "資料不同" : "一致", note: diff.length ? `${diff.join('、')}不同` : "", a, d });
-    });
-    D.forEach(([d], id) => { if (!A.has(id)) onlyD.push(d); });
+        const scores = scoreNote(a, d, months);
+        out.push({
+            type: diff.length ? "資料不同" : scores.length ? "分數不同" : "一致",
+            note: [diff.length ? `${diff.join('、')}不同` : "", ...scores].filter(Boolean).join('；'), a, d
+        });
+    };
+    const byName = actual.col.id === undefined || db.col.id === undefined;
+    if (byName) {
+        // 其中一份沒有學號：先配姓名＋英文名，再配只有一個人符合的姓名
+        const restA = actual.list.slice(), restD = db.list.slice();
+        const take = (match, onlyUnique) => [...restA].forEach(a => {
+            const found = restD.filter(d => match(a, d));
+            if (!found.length || (onlyUnique && found.length > 1)) return;
+            restA.splice(restA.indexOf(a), 1);
+            restD.splice(restD.indexOf(found[0]), 1);
+            pair(a, found[0]);
+        });
+        take((a, d) => a.name && sameName(a.name, d.name) && sameText(a.en, d.en), false);
+        take((a, d) => a.name && sameName(a.name, d.name), true);
+        onlyA.push(...restA);
+        onlyD.push(...restD);
+    } else {
+        A.forEach(([a], id) => { if (D.has(id)) pair(a, D.get(id)[0]); else onlyA.push(a); });
+        D.forEach(([d], id) => { if (!A.has(id)) onlyD.push(d); });
+    }
     // 學號對不上、但姓名相同：很可能是學號打錯
     onlyA.forEach(a => {
-        const i = onlyD.findIndex(d => a.name && d.name && sameText(a.name, d.name));
-        if (i >= 0) out.push({ type: "學號可能有誤", note: "姓名相同、學號不同", a, d: onlyD.splice(i, 1)[0] });
+        const i = byName ? -1 : onlyD.findIndex(d => a.name && d.name && sameName(a.name, d.name));
+        if (i >= 0) {
+            const d = onlyD.splice(i, 1)[0];
+            out.push({ type: "學號可能有誤", note: ["姓名相同、學號不同", ...scoreNote(a, d, months)].join('；'), a, d });
+        }
         else out.push({ type: "資料庫沒有", note: "", a, d: null });
     });
     onlyD.forEach(d => out.push({ type: "實際名單沒有", note: "", a: null, d }));
     return out;
 }
 
-const ROSTER_TYPES = ["資料不同", "學號可能有誤", "資料庫沒有", "實際名單沒有", "學號重複", "缺學號", "一致"];
+const ROSTER_TYPES = ["分數不同", "資料不同", "學號可能有誤", "資料庫沒有", "實際名單沒有", "學號重複", "缺學號", "一致"];
+
+// 貼上的名單：從試算表複製會是 Tab 分隔；手打的可用逗號或空白
+function pastedRows(text) {
+    return text.split(/\r?\n/).filter(line => line.trim()).map(line => {
+        if (/\t/.test(line)) return line.split('\t').map(c => c.trim());
+        if (/[,，]/.test(line)) return line.split(/[,，]/).map(c => c.trim());
+        // 空白分隔：連續的英文單字算同一個英文名
+        return line.trim().split(/\s+/).reduce((cells, word) => {
+            const latin = /^[A-Za-z.'-]+$/;
+            if (cells.length && latin.test(word) && latin.test(cells[cells.length - 1].split(' ')[0])) cells[cells.length - 1] += ' ' + word;
+            else cells.push(word);
+            return cells;
+        }, []);
+    });
+}
 
 function RosterPicker({ label, hint, onLoad }) {
     const [book, setBook] = useState(null);
@@ -713,6 +801,13 @@ function RosterPicker({ label, hint, onLoad }) {
     const pick = (wb, name) => {
         setSheet(name);
         const parsed = parseRoster(wb.Sheets[name]);
+        setInfo(parsed.error || `讀到 ${parsed.list.length} 位`);
+        onLoad(parsed.error ? null : parsed);
+    };
+    const paste = (text) => {
+        setBook(null);
+        if (!text.trim()) { setInfo(""); onLoad(null); return; }
+        const parsed = parseRoster(window.XLSX.utils.aoa_to_sheet(pastedRows(text)));
         setInfo(parsed.error || `讀到 ${parsed.list.length} 位`);
         onLoad(parsed.error ? null : parsed);
     };
@@ -743,6 +838,8 @@ function RosterPicker({ label, hint, onLoad }) {
             <span className="font-bold text-slate-200">{label}</span>
             <span className="text-xs text-slate-400">{hint}</span>
             <input type="file" accept=".xlsx,.xls,.csv" onChange={open} />
+            <textarea aria-label={`貼上${label}`} rows={4} onChange={(e) => paste(e.target.value)} placeholder={"或直接貼上，一行一位，例如：\n王O明\tKevin"}
+                className="bg-slate-900 border border-slate-600 rounded px-2 py-1 text-slate-100" />
             {book && book.SheetNames.length > 1 && (
                 <label className="flex items-center gap-2">工作表
                     <select value={sheet} onChange={(e) => pick(book, e.target.value)} className="bg-slate-900 border border-slate-600 rounded px-2 py-1">
@@ -755,49 +852,211 @@ function RosterPicker({ label, hint, onLoad }) {
     );
 }
 
+// 學號、姓名旁的複製鈕：有些預覽環境擋住 clipboard API，改用舊方法備援
+// 常見複姓取兩個字，其他取第一個字
+const DOUBLE_SURNAMES = ['歐陽', '司馬', '上官', '諸葛', '司徒', '皇甫', '范姜', '張簡', '欧阳', '司马', '诸葛', '张简'];
+const surnameOf = (name) => DOUBLE_SURNAMES.find(x => name.startsWith(x)) || [...name][0] || "";
+
+function CopyButton({ text, what, label = "複製", skipTab }) {
+    const [state, setState] = useState("");
+    useEffect(() => { setState(""); }, [text]);
+    const copy = async () => {
+        let ok = true;
+        try { await navigator.clipboard.writeText(text); }
+        catch (err) {
+            const box = document.createElement('textarea');
+            box.value = text;
+            document.body.appendChild(box);
+            box.select();
+            ok = document.execCommand('copy');
+            box.remove();
+        }
+        setState(ok ? "已複製 ✔" : "複製失敗");
+        setTimeout(() => setState(""), 1500);
+    };
+    return (
+        <button type="button" onClick={copy} tabIndex={skipTab ? -1 : 0} disabled={!text} aria-label={`複製${what} ${text}`}
+            className="text-xs rounded border border-slate-600 px-2 py-1 text-sky-300 hover:bg-slate-700 whitespace-nowrap disabled:opacity-40">
+            {state || label}
+        </button>
+    );
+}
+
+// Enter 往下一列同一欄，Shift+Enter 往上（中文選字中的 Enter 不算）
+const moveDownOnEnter = (e) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    const cells = [...e.target.closest('tbody').querySelectorAll(`input[data-col="${e.target.dataset.col}"]`)];
+    const next = cells[cells.indexOf(e.target) + (e.shiftKey ? -1 : 1)];
+    if (next) { next.focus(); next.select(); }
+};
+
 // 依姓名（第一個字起）的筆畫排序
 const STROKE_ORDER = new Intl.Collator('zh-Hant-TW-u-co-stroke');
+
+// 名單對照的歷史紀錄：只存在這台電腦的瀏覽器，姓名一律去識別化後才存
+const ROSTER_HISTORY_KEY = 'app_roster_history';
+const loadRosterHistory = () => {
+    try { const v = JSON.parse(localStorage.getItem(ROSTER_HISTORY_KEY)); return Array.isArray(v) ? v : []; }
+    catch (err) { return []; }
+};
+
+function RosterHistory({ entries, onDelete, onLoad }) {
+    const [open, setOpen] = useState(null);
+    const exportEntry = (entry) => {
+        const months = [...new Set(entry.rows.flatMap(r => Object.keys(r.scores)))].map(Number).sort((a, b) => a - b);
+        const rows = entry.rows.map(r => ({ "學號": r.id, "結果": r.status, "姓名": r.name, "英文名": r.en, ...Object.fromEntries(months.map(m => [`BookScore(${m})`, r.scores[m] || ""])) }));
+        const wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(rows), "歷史紀錄");
+        window.XLSX.writeFile(wb, "名單對照紀錄.xlsx");
+    };
+    return (
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm flex flex-col gap-2">
+            <span className="font-bold text-slate-200">歷史紀錄（{entries.length}）</span>
+            <span className="text-xs text-slate-400">匯出或按「儲存紀錄」時會留一筆，最多 30 筆。只存在這台電腦，姓名以去識別化方式保存。</span>
+            {entries.map(entry => (
+                <div key={entry.key} className="border-t border-slate-700 pt-2">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <span className="font-mono text-amber-300">#{entry.no}</span><span>{entry.time}</span>
+                        <span className="text-slate-400">{entry.note}　共 {entry.rows.length} 位，有問題 {entry.rows.filter(r => r.status !== "一致").length} 位</span>
+                        <button type="button" onClick={() => setOpen(open === entry.key ? null : entry.key)} className="text-xs text-sky-300">{open === entry.key ? "收合" : "查看"}</button>
+                        <button type="button" onClick={() => onLoad(entry)} className="text-xs text-amber-300 font-bold">載回修改</button>
+                        <button type="button" onClick={() => exportEntry(entry)} className="text-xs text-emerald-300">匯出</button>
+                        <ConfirmButton label="刪除" title="刪除這筆紀錄" onConfirm={() => onDelete(entry.key)} />
+                    </div>
+                    {open === entry.key && (
+                        <ul className="mt-2 flex flex-col gap-1">
+                            {entry.rows.map((r, i) => (
+                                <li key={i} className="flex flex-wrap items-center gap-2">
+                                    <span className={`w-24 text-xs ${r.status === "一致" ? "text-emerald-300" : "text-rose-300"}`}>{r.status}</span>
+                                    <span>{r.id}</span>{r.id && <CopyButton text={r.id} what="學號" />}<span>{r.name}</span><span className="text-slate-400">{r.en}</span>
+                                    {Object.entries(r.scores).map(([m, v]) => v && <span key={m} className="text-xs text-slate-400">{m}月小說：{v}</span>)}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            ))}
+        </div>
+    );
+}
 
 function RosterTab() {
     const [actual, setActual] = useState(null);
     const [db, setDb] = useState(null);
     const [filter, setFilter] = useState("problem");
-    const [order, setOrder] = useState("desc"); // desc = 筆畫多到少
+    const [order, setOrder] = useState("asc"); // asc = 筆畫少到多
     // 網頁上直接修正：以比對結果為索引，換檔案就清空
     const [edits, setEdits] = useState(new Map());
-    useEffect(() => { setEdits(new Map()); }, [results]);
-    const fixed = (r) => ({ ...(r.a || r.d), done: false, ...edits.get(r) });
+    // 從歷史紀錄載回來修改的清單（姓名是儲存時去識別化的版本）
+    const [restored, setRestored] = useState(null);
+    const merged = (r) => {
+        if (r.saved) return r.saved;
+        const { a, d } = r;
+        if (!a || !d) return a || d;
+        return {
+            id: a.id || d.id, name: !a.name || hasMask(a.name) ? d.name : a.name, en: a.en || d.en, cls: a.cls || d.cls,
+            scores: { ...d.scores, ...Object.fromEntries(Object.entries(a.scores).filter(([, v]) => v !== '')) }
+        };
+    };
+    const fixed = (r) => ({ ...merged(r), ...edits.get(r) });
     const setFix = (r, change) => setEdits(prev => new Map(prev).set(r, { ...prev.get(r), ...change }));
-    const results = useMemo(() => actual && db ? compareRosters(actual, db) : [], [actual, db]);
-    const shown = results
-        .filter(r => filter === "ALL" || (filter === "problem" ? r.type !== "一致" : r.type === filter))
-        .sort((x, y) => {
-            const nameOf = (r) => (r.a && r.a.name) || (r.d && r.d.name) || "";
-            const a = nameOf(x), b = nameOf(y);
-            if (!a || !b) return a ? -1 : b ? 1 : 0; // 沒有姓名的放最後
-            return (order === "desc" ? -1 : 1) * STROKE_ORDER.compare(a, b);
-        });
+    const results = useMemo(() => {
+        if (restored) return restored.rows.map((v, i) => ({ type: v.status, note: "", saved: v, a: v.status === "資料庫沒有" ? { ...v, row: i } : null, d: null, key: `saved-${restored.key}-${i}` }));
+        return actual && db ? compareRosters(actual, db) : [];
+    }, [actual, db, restored]);
+    useEffect(() => { setEdits(new Map()); }, [results]);
+    // 依目前選的筆畫順序排；沒有姓名的放最後
+    const byName = (x, y) => {
+        if (!x || !y) return x ? -1 : y ? 1 : 0;
+        return (order === "desc" ? -1 : 1) * STROKE_ORDER.compare(x, y);
+    };
+    const shown = results.filter(r => filter === "ALL" || (filter === "problem" ? r.type !== "一致" : r.type === filter));
     const count = (t) => results.filter(r => r.type === t).length;
 
+    const months = [...new Set(restored ? restored.rows.flatMap(v => Object.keys(v.scores)).map(Number)
+        : [...(actual ? actual.months : []), ...(db ? db.months : [])])].sort((a, b) => a - b);
+    const loadEntry = (entry) => {
+        setRestored(entry);
+        setAdded([]);
+        setFilter("ALL");
+        setNote(entry.note);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    const leaveRestored = () => { setRestored(null); setAdded([]); setNote(""); };
+    // 重新放入名單時，回到一般比對
+    const loadActual = (v) => { leaveRestored(); setActual(v); };
+    const loadDb = (v) => { leaveRestored(); setDb(v); };
+    const scoreOf = (v, m) => (v && v.scores && v.scores[m]) || "";
+    const scoreCells = (prefix, v) => Object.fromEntries(months.map(m => [`${prefix}BookScore(${m})`, scoreOf(v, m)]));
+
+    // 手動新增的學生：排在清單最上面，一起匯出
+    const [added, setAdded] = useState([]);
+    const [draft, setDraft] = useState({ id: "", name: "", en: "", scores: {} });
+    const [addError, setAddError] = useState("");
+    // 用比對時的姓名排序，打字修改時列才不會跳來跳去
+    const items = [...shown.map(r => ({ r, name: merged(r).name })), ...added.map(v => ({ v, name: v.name }))]
+        .sort((x, y) => byName(x.name, y.name));
+    const addStudent = (e) => {
+        e.preventDefault();
+        let id = cellText(draft.id);
+        if (/^\d{1,4}$/.test(id)) id = id.padStart(5, '0');
+        const name = cellText(draft.name), en = cellText(draft.en);
+        if (!id && !name && !en) { setAddError("請先填寫學號或姓名"); return; }
+        if (id && (added.some(x => x.id === id) || results.some(r => fixed(r).id === id))) { setAddError(`學號 ${id} 已經在清單裡`); return; }
+        setAdded(prev => [{ key: Date.now(), id, name, en, scores: draft.scores }, ...prev]);
+        setDraft({ id: "", name: "", en: "", scores: {} });
+        setAddError("");
+    };
+
+    const [history, setHistory] = useState(loadRosterHistory);
+    const [note, setNote] = useState("");
+    const storeHistory = (next) => {
+        setHistory(next);
+        try { localStorage.setItem(ROSTER_HISTORY_KEY, JSON.stringify(next)); } catch (err) { /* 空間不足時只留在畫面上 */ }
+    };
+    const saveSnapshot = (label) => {
+        const rows = [...results.map(r => ({ status: r.type, v: fixed(r), name: merged(r).name })), ...added.map(v => ({ status: "手動新增", v, name: v.name }))]
+            .sort((x, y) => byName(x.name, y.name))
+            .map(({ status, v }) => ({ status, id: v.id, name: maskName(v.name), en: v.en, scores: { ...v.scores } }));
+        const same = history[0] && JSON.stringify(history[0].rows) === JSON.stringify(rows);
+        if (same && !note.trim()) return;
+        const entry = { key: Date.now(), no: Math.max(0, ...history.map((h, i) => h.no || history.length - i)) + 1, time: new Date().toLocaleString('zh-TW', { hour12: false }), note: note.trim() || label, rows };
+        storeHistory([entry, ...(same ? history.slice(1) : history)].slice(0, 30));
+        setNote("");
+    };
+
     const exportResult = () => {
-        const rows = shown.map(r => ({
-            "結果": r.type, "說明": r.note,
-            "實際_學號": r.a ? r.a.id : "", "實際_姓名": r.a ? r.a.name : "", "實際_英文名": r.a ? r.a.en : "", "實際_班級": r.a ? r.a.cls : "",
-            "資料庫_學號": r.d ? r.d.id : "", "資料庫_姓名": r.d ? r.d.name : "", "資料庫_英文名": r.d ? r.d.en : "", "資料庫_班級": r.d ? r.d.cls : "",
-            "修正後_學號": fixed(r).id, "修正後_姓名": fixed(r).name, "修正後_英文名": fixed(r).en, "已確認": fixed(r).done ? "✔" : ""
-        }));
+        saveSnapshot("匯出時自動儲存");
+        // 只放實際與修正後；實際名單沒有的欄位（學號、班級、分數）就不輸出
+        const source = restored ? { col: {}, months: [], list: [] } : actual;
+        const has = (f) => source.col[f] !== undefined;
+        const rows = items.map(({ r, v: extra }) => {
+            if (extra) return { "學號": extra.id, "修正後_姓名": maskName(extra.name), "修正後_英文名": extra.en, ...scoreCells("修正後_", extra) };
+            const a = r.a || {}, v = fixed(r);
+            return {
+                "學號": v.id,
+                ...(has("id") ? { "實際_學號": a.id || "" } : {}),
+                "實際_姓名": maskName(a.name || ""), "實際_英文名": a.en || "",
+                ...(has("cls") ? { "實際_班級": a.cls || "" } : {}),
+                ...Object.fromEntries(source.months.map(m => [`實際_BookScore(${m})`, scoreOf(a, m)])),
+                "修正後_姓名": maskName(v.name), "修正後_英文名": v.en, ...scoreCells("修正後_", v)
+            };
+        });
         // 以實際名單為準的完整清單，套用網頁上的修正
         const byRow = new Map(results.filter(r => r.a).map(r => [r.a, r]));
-        const corrected = actual.list.map(a => {
-            const v = byRow.has(a) ? fixed(byRow.get(a)) : a;
-            return { "學號": v.id, "姓名": v.name, "英文名": v.en, "班級": v.cls };
-        });
+        const corrected = [...(restored ? results.map(fixed) : source.list.map(a => (byRow.has(a) ? fixed(byRow.get(a)) : a))), ...added]
+            .sort((x, y) => byName(x.name, y.name))
+            .map(v => ({ studentMec: v.id, studentName: maskName(v.name), englishName: v.en, class: v.cls, ...scoreCells("", v) }));
         const wb = window.XLSX.utils.book_new();
-        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(rows), "對照結果");
-        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(corrected), "修正後名單");
+        // 固定欄位順序：新增的學生排在第一列時，欄位才不會亂掉
+        const header = ["學號", ...(has("id") ? ["實際_學號"] : []), "實際_姓名", "實際_英文名", ...(has("cls") ? ["實際_班級"] : []),
+            ...source.months.map(m => `實際_BookScore(${m})`), "修正後_姓名", "修正後_英文名", ...months.map(m => `修正後_BookScore(${m})`)];
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(rows, { header }), "對照結果");
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(corrected, { header: ["studentMec", "studentName", "englishName", "class", ...months.map(m => `BookScore(${m})`)] }), "修正後名單");
         window.XLSX.writeFile(wb, "名單對照結果.xlsx");
     };
-    const person = (r) => r ? <span>{r.id || "（無學號）"}　{r.name}　<span className="text-slate-400">{r.en}　{r.cls}</span></span> : <span className="text-slate-500">—</span>;
+    const person = (r, copyName) => r ? <span>{r.id && <React.Fragment>{r.id} <CopyButton text={r.id} what="學號" />　</React.Fragment>}{r.name}{copyName && r.name && <React.Fragment> <CopyButton text={surnameOf(r.name)} what="姓" label="複製姓" /></React.Fragment>}　<span className="text-slate-400">{r.en}{copyName && r.en && <React.Fragment> <CopyButton text={r.en} what="英文名" label="複製英文名" /></React.Fragment>}　{r.cls}</span>{Object.keys(r.scores).map(m => <span key={m} className="block text-xs text-slate-400">{m}月小說：{r.scores[m] || "未填"}</span>)}</span> : <span className="text-slate-500">—</span>;
     const chip = (key, label) => (
         <button key={key} type="button" onClick={() => setFilter(key)}
             className={`rounded-full px-3 py-1 text-xs border ${filter === key ? "bg-amber-500 text-slate-900 border-amber-500 font-bold" : "bg-slate-800 text-slate-300 border-slate-600"}`}>
@@ -808,52 +1067,104 @@ function RosterTab() {
     return (
         <div className="flex flex-col gap-4 w-full">
             <div id="tour-step-roster-files" className="flex flex-wrap gap-4">
-                <RosterPicker label="① 實際學生名單" hint="現在真的在班上的學生" onLoad={setActual} />
-                <RosterPicker label="② 資料庫名單" hint="從資料庫匯出的名單" onLoad={setDb} />
+                <RosterPicker label="① 實際學生名單" hint="現在真的在班上的學生" onLoad={loadActual} />
+                <RosterPicker label="② 資料庫名單" hint="從資料庫匯出的名單" onLoad={loadDb} />
             </div>
-            <p className="text-xs text-slate-400">用學號比對中文姓名與英文名。檔案只在這台電腦的瀏覽器裡處理，不會儲存或上傳；網頁上的修正在重新整理後會消失，記得匯出。</p>
+            <p className="text-xs text-slate-400">有學號就用學號比對，名單沒有學號時改用姓名＋英文名（姓名中間的 O 視為相符）。小說分數欄名如 BookScore(11)，兩份都有的月份才比。檔案只在這台電腦的瀏覽器裡處理，不會上傳；網頁上的修正在重新整理後會消失，要留下來請匯出或儲存紀錄。</p>
             <div id="tour-step-roster-result" className="flex flex-col gap-3">
-                {!(actual && db) ? (
+                {!(restored || (actual && db)) ? (
                     <p className="text-slate-500 text-center py-8">兩份名單都選好後，這裡會列出差異。</p>
                 ) : (
                     <React.Fragment>
+                        {restored && (
+                            <div className="flex flex-wrap items-center gap-3 bg-amber-500/10 border border-amber-500/40 rounded-xl p-3 text-sm text-amber-200">
+                                <span>正在修改歷史紀錄：{restored.time}　{restored.note}（姓名為去識別化版本）。改完請按「儲存紀錄」或匯出。</span>
+                                <button type="button" onClick={leaveRestored} className="border border-amber-500/60 rounded px-3 py-1">結束修改</button>
+                            </div>
+                        )}
+                        <form onSubmit={addStudent} className="flex flex-wrap items-center gap-2 bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm">
+                            <span className="font-bold text-slate-200">新增學生</span>
+                            {[["id", "w-28", "學號"], ["name", "w-32", "姓名"], ["en", "w-32", "英文名"]].map(([f, w, label]) => (
+                                <input key={f} aria-label={`新增${label}`} placeholder={label} value={draft[f]} onChange={(e) => setDraft({ ...draft, [f]: e.target.value })}
+                                    className={`${w} bg-slate-900 border border-slate-600 rounded px-2 py-1`} />
+                            ))}
+                            {months.map(m => (
+                                <input key={m} aria-label={`新增${m}月小說分數`} placeholder={`${m}月小說分數`} inputMode="numeric" value={draft.scores[m] || ""}
+                                    onChange={(e) => setDraft({ ...draft, scores: { ...draft.scores, [m]: e.target.value.trim() } })}
+                                    className="w-32 bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+                            ))}
+                            <button type="submit" className="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold rounded px-3 py-1">新增</button>
+                            {addError && <span className="text-rose-300">{addError}</span>}
+                        </form>
+                        <div className="flex flex-wrap items-center gap-2 text-sm">
+                            <input aria-label="紀錄備註" placeholder="備註（例如班級、月份）" value={note} onChange={(e) => setNote(e.target.value)} className="w-56 bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+                            <button type="button" onClick={() => saveSnapshot("手動儲存")} className="border border-slate-600 rounded px-3 py-1 text-slate-200 hover:bg-slate-700">儲存紀錄</button>
+                        </div>
                         <div className="flex flex-wrap items-center gap-2">
                             {chip("problem", `有問題 ${results.length - count("一致")}`)}
-                            {ROSTER_TYPES.filter(t => count(t)).map(t => chip(t, `${t} ${count(t)}`))}
                             {chip("ALL", `全部 ${results.length}`)}
                             <select value={order} onChange={(e) => setOrder(e.target.value)} className="ml-auto bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm">
                                 <option value="desc">姓名筆畫：多 → 少</option>
                                 <option value="asc">姓名筆畫：少 → 多</option>
                             </select>
-                            <button type="button" onClick={exportResult} disabled={!shown.length} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded px-3 py-1 text-sm disabled:opacity-40">匯出 Excel</button>
+                            <button type="button" onClick={exportResult} disabled={!shown.length && !added.length} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded px-3 py-1 text-sm disabled:opacity-40">匯出 Excel</button>
                         </div>
+                        <details className="bg-sky-500/10 border border-sky-500/30 rounded-xl px-3 py-2 text-xs text-slate-200">
+                            <summary className="cursor-pointer font-bold text-sky-300">💡 小提示：查學號和小說分數（點擊展開／收合）</summary>
+                            <ol className="list-decimal pl-5 pt-2 leading-relaxed">
+                                <li>到「學員明細」搜尋該班學生的姓名，找到學號。</li>
+                                <li>到借書紀錄網站用學號查詢，取得小說分數。</li>
+                            </ol>
+                        </details>
+                        <p className="text-xs text-slate-400">💡 修改資料時：按 Enter 往下一列，Shift＋Enter 往上一列，按 Tab 往右一格。</p>
                         <div className="overflow-x-auto custom-scrollbar bg-slate-800 border border-slate-700 rounded-xl">
                             <table className="w-full text-sm text-left">
                                 <thead className="text-slate-400 border-b border-slate-700">
-                                    <tr><th className="p-3">結果</th><th className="p-3">實際名單</th><th className="p-3">資料庫</th><th className="p-3">修正後（可直接改）</th><th className="p-3">已確認</th></tr>
+                                    <tr><th className="p-3">結果</th><th className="p-3">實際名單</th><th className="p-3">資料庫</th><th className="p-3">修正後（可直接改）</th></tr>
                                 </thead>
                                 <tbody>
-                                    {shown.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="5">沒有需要處理的項目 ✔</td></tr>}
-                                    {shown.map((r) => (
-                                        <tr key={`${r.type}-${r.a ? r.a.row : ""}-${r.d ? r.d.row : ""}-${r.note}`} className="border-b border-slate-700/60">
+                                    {items.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="4">沒有需要處理的項目 ✔</td></tr>}
+                                    {items.map(({ r, v }) => v ? (
+                                        <tr key={v.key} className="border-b border-slate-700/60 bg-amber-500/10">
+                                            <td className="p-3 text-amber-300">手動新增</td>
+                                            <td className="p-3 text-slate-500">—</td>
+                                            <td className="p-3 text-slate-500">—</td>
+                                            <td className="p-3">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span>{v.id}</span>{v.id && <CopyButton text={v.id} what="學號" />}<span>{v.name}</span><span className="text-slate-400">{v.en}</span>
+                                                    {months.map(m => scoreOf(v, m) && <span key={m} className="text-xs text-slate-400">{m}月小說：{scoreOf(v, m)}</span>)}
+                                                    <ConfirmButton label="刪除" title="刪除這位新增的學生" onConfirm={() => setAdded(prev => prev.filter(x => x.key !== v.key))} />
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        <tr key={r.key || `${r.type}-${r.a ? r.a.row : ""}-${r.d ? r.d.row : ""}-${r.note}`} className="border-b border-slate-700/60">
                                             <td className={`p-3 ${r.type === "一致" ? "text-emerald-300" : "text-rose-300"}`}>{r.type}<div className="text-xs text-slate-400">{r.note}</div></td>
-                                            <td className="p-3">{person(r.a)}</td>
+                                            <td className="p-3">{person(r.a, r.type === "資料庫沒有")}</td>
                                             <td className="p-3">{person(r.d)}</td>
                                             <td className="p-3">
                                                 <div className="flex flex-wrap items-center gap-1">
                                                     {[["id", "w-20", "學號"], ["name", "w-24", "姓名"], ["en", "w-24", "英文名"]].map(([f, w, label]) => (
-                                                        <input key={f} aria-label={`修正後${label}`} value={fixed(r)[f]} onChange={(e) => setFix(r, { [f]: e.target.value })}
-                                                            className={`${w} bg-slate-900 border border-slate-600 rounded px-2 py-1`} />
+                                                        <React.Fragment key={f}>
+                                                            <input data-col={f} onKeyDown={moveDownOnEnter} aria-label={`修正後${label}`} value={fixed(r)[f]} onChange={(e) => setFix(r, { [f]: e.target.value })}
+                                                                className={`${w} bg-slate-900 border border-slate-600 rounded px-2 py-1`} />
+                                                            {f === "id" && <CopyButton text={fixed(r).id} what="學號" skipTab />}
+                                                        </React.Fragment>
+                                                    ))}
+                                                    {months.map(m => (
+                                                        <label key={m} className="text-xs text-slate-400 flex items-center gap-1">{m}月
+                                                            <input data-col={`score-${m}`} onKeyDown={moveDownOnEnter} aria-label={`修正後${m}月小說分數`} value={scoreOf(fixed(r), m)} onChange={(e) => setFix(r, { scores: { ...fixed(r).scores, [m]: e.target.value } })}
+                                                                className="w-14 bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm text-slate-100" />
+                                                        </label>
                                                     ))}
                                                     {r.a && r.d && r.type !== "一致" && (
                                                         <React.Fragment>
-                                                            <button type="button" onClick={() => setFix(r, { id: r.a.id, name: r.a.name, en: r.a.en })} className="text-xs text-sky-300">用實際</button>
-                                                            <button type="button" onClick={() => setFix(r, { id: r.d.id, name: r.d.name, en: r.d.en })} className="text-xs text-sky-300">用資料庫</button>
+                                                            <button type="button" onClick={() => setFix(r, { id: r.a.id, name: r.a.name, en: r.a.en, scores: r.a.scores })} className="text-xs text-sky-300">用實際</button>
+                                                            <button type="button" onClick={() => setFix(r, { id: r.d.id, name: r.d.name, en: r.d.en, scores: r.d.scores })} className="text-xs text-sky-300">用資料庫</button>
                                                         </React.Fragment>
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="p-3"><input type="checkbox" aria-label="已確認" checked={fixed(r).done} onChange={(e) => setFix(r, { done: e.target.checked })} /></td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -862,13 +1173,14 @@ function RosterTab() {
                     </React.Fragment>
                 )}
             </div>
+            <RosterHistory entries={history} onLoad={loadEntry} onDelete={(key) => storeHistory(history.filter(e => e.key !== key))} />
         </div>
     );
 }
 
 const ROSTER_TOUR_STEPS = [
-    { targetId: "tour-step-roster-files", icon: "📂", title: "第一步：放入兩份名單", desc: "左邊選實際學生名單，右邊選資料庫匯出的名單。檔案有多個工作表時，可以選要比對哪一個。", tip: "需要有學號欄，以及姓名或英文名欄。" },
-    { targetId: "tour-step-roster-result", icon: "🔍", title: "第二步：看差異並匯出", desc: "會分成資料不同、學號可能有誤、只出現在某一邊、學號重複等。可以篩選、依姓名筆畫排序，再匯出成 Excel（順序和畫面一樣）。", tip: "不滿五碼的數字學號會自動補零後再比對。" }
+    { targetId: "tour-step-roster-files", icon: "📂", title: "第一步：放入兩份名單", desc: "左邊放實際學生名單，右邊放資料庫匯出的名單，可以選檔案或直接貼上。檔案有多個工作表時，可以選要比對哪一個。", tip: "資料庫名單要有學號；實際名單只有姓名和英文名也可以。" },
+    { targetId: "tour-step-roster-result", icon: "🔍", title: "第二步：看差異、修改、匯出", desc: "可切換「有問題」和「全部」、依姓名筆畫排序、新增學生，再匯出成 Excel（姓名會去識別化）。匯出或儲存過的紀錄在下方，可以載回修改。", tip: "在「修正後」欄：Enter 往下一列（Shift+Enter 往上），Tab 往右一格。" }
 ];
 
 function App() {
@@ -1886,28 +2198,94 @@ function HelpModal({ onClose }) {
 
     const faqList = [
         {
+            cat: "訊息發送",
             q: "Q1：為什麼切換「對應讀本月份」或重新載入後，小說分數顯示為 0 或空白？",
-            a: "請確認 Excel 標題列包含 BookScore(月份)（例如 BookScore(11)），且訊息模板內使用 {BookScore} 變數。若瀏覽器曾儲存過舊版模板，請點選「群組與模板管理」，將舊變數 {BookCount} 修改為 {BookScore} 並儲存即可。"
+            a: "請確認 Excel 標題列包含 BookScore(月份)（例如 BookScore(11)），且訊息模板內使用 {BookScore} 變數。畫面上方的月份也要選對。若舊模板還寫著 {BookCount}，請改成 {BookScore} 或 {小說分數}。"
         },
         {
+            cat: "訊息發送",
             q: "Q2：為什麼學生明明有成績，卻被誤判為「未達標」？",
             a: "常見原因有兩個：1. Excel 中的 test_score 或讀本分數欄位留白、輸入全形數字或填入文字（如「缺考」），系統會防呆視為 0 分；2. Excel 的 class 班級名稱多打空白或大小寫不符（例如 150 TH 與設定的 150TH 不符），導致系統改套用「預設小考/小說分數」進行篩選。"
         },
         {
-            q: "Q3：換一台電腦或改用其他瀏覽器開啟，自訂模板與歷史紀錄不見了？",
-            a: "網頁版為了免安裝與保護隱私，所有自訂模板、班級門檻與歷史紀錄皆儲存在「當前瀏覽器的本機空間（LocalStorage）」中，不會上傳至雲端。請固定使用同一台電腦與瀏覽器操作，並避免在無痕模式使用或手動清除瀏覽器網站資料。"
-        },
-        {
-            q: "Q4：上傳 Excel 時跳出「Excel 處理模組載入失敗」或縮網址功能無反應？",
-            a: "網頁版需透過網路載入 Excel 解析套件（SheetJS）與連線至縮網址服務。請確認網路連線正常，並按 Ctrl + F5（Mac 為 Cmd + Shift + R）強制重新整理網頁；若學校或公司防火牆阻擋外部 CDN，建議切換至手機熱點測試。"
-        },
-        {
-            q: "Q5：點擊「複製訊息」按鈕後，貼上時卻沒有內容？",
+            cat: "訊息發送",
+            q: "Q3：點擊「複製訊息」按鈕後，貼上時卻沒有內容？",
             a: "部分瀏覽器安全性設定或內嵌預覽視窗會限制網頁自動寫入剪貼簿。請確認網址列左側的網站權限是否允許「剪貼簿」存取；若仍受限，可直接從右側表格預覽框手動選取文字複製。"
         },
         {
-            q: "Q6：擔心 Excel 欄位名稱打錯或格式不符怎麼辦？",
+            cat: "訊息發送",
+            q: "Q4：擔心 Excel 欄位名稱打錯或格式不符怎麼辦？",
             a: "直接點擊網頁中的「輸出Excel 範本」按鈕，系統會自動下載標準 .xlsx 範例檔（包含 studentMec、class、studentName、englishName、test_score、BookScore(月份) 等標準表頭），並同步複製格式供直接貼上。"
+        },
+        {
+            cat: "訊息發送",
+            q: "Q5：怎麼在訊息裡帶入學生資料？可以改訊息文字嗎？",
+            a: "可以直接在左邊的文字框修改。把游標放在要插入的位置，按「＋ 姓名」「＋ 小說分數」等按鈕就會插入標籤。想保留改好的版本，按「存成我的訊息」。"
+        },
+        {
+            cat: "訊息發送",
+            q: "Q6：訊息最後的「by 名字」怎麼設定？",
+            a: "在左邊「署名」欄填你的名字，每則訊息最後就會加上「by 名字」；留空就不加。署名只存在這台電腦。"
+        },
+        {
+            cat: "訊息發送",
+            q: "Q7：缺席關懷訊息要怎麼使用？",
+            a: "先打電話給家長，沒接通才傳「缺席關懷（先打電話）」。家長回覆之後，再用「缺席關懷（家長回覆後）」。"
+        },
+        {
+            cat: "訊息發送",
+            q: "Q8：Excel 的學號開頭 0 不見了怎麼辦？",
+            a: "不用手動補。純數字且不到 5 碼的學號，系統會自動在前面補 0 成 5 碼。"
+        },
+        {
+            cat: "班級進度",
+            q: "Q9：班級進度要怎麼讓另一台電腦也看到？",
+            a: "在「班級進度」按「同步設定」，兩台電腦貼上同一組 Apps Script 網址與密碼。第一台請用資料最正確的電腦連線。不設定的話，資料只存在各自的電腦。"
+        },
+        {
+            cat: "班級進度",
+            q: "Q10：班級排程改錯或刪錯了，可以救回來嗎？",
+            a: "可以。到「班級進度」的歷史紀錄，找到要的版本按「還原」再確認。最多保留 30 筆，只存在這台電腦；開啟同步時，還原會覆蓋大家看到的進度。"
+        },
+        {
+            cat: "名單對照",
+            q: "Q11：名單對照要怎麼放資料？",
+            a: "① 實際學生名單：從試算表複製後直接貼上，或選檔案，沒有學號也可以。② 資料庫名單：上傳下載的 CSV 或 Excel。兩份都有同一個月份的 BookScore(月份) 欄，才會比對小說分數。"
+        },
+        {
+            cat: "名單對照",
+            q: "Q12：實際名單的姓名是「王O明」，可以比對嗎？",
+            a: "可以。O、○ 會當成任意一個字，沒有學號時用姓名加英文名配對。同班有相似姓名時，請確認英文名是否正確。"
+        },
+        {
+            cat: "名單對照",
+            q: "Q13：「資料庫沒有」的學生要怎麼處理？",
+            a: "用旁邊的「複製姓」或「複製英文名」到「學員明細」查學號，查到後填進「修正後」欄。名單上完全沒有的學生，可以用上方的「新增學生」加入。"
+        },
+        {
+            cat: "名單對照",
+            q: "Q14：名單對照怎麼快速修改資料？",
+            a: "在「修正後」欄：按 Enter 往下一列，Shift＋Enter 往上一列，Tab 往右一格。"
+        },
+        {
+            cat: "名單對照",
+            q: "Q15：重新整理網頁後，名單對照的資料不見了？",
+            a: "目前比對中的名單不會自動保留。離開前請按「儲存紀錄」（匯出時也會自動留一筆），之後在下方歷史紀錄按「載回修改」。"
+        },
+        {
+            cat: "名單對照",
+            q: "Q16：名單對照匯出的 Excel 為什麼姓名是「王O明」？",
+            a: "為了保護學生個資，匯出檔和歷史紀錄中的姓名都會去識別化；學號保留完整，可以用學號對回資料庫。"
+        },
+        {
+            cat: "共用問題",
+            q: "Q17：換一台電腦或改用其他瀏覽器開啟，自訂模板與歷史紀錄不見了？",
+            a: "網頁版的自訂模板、班級門檻、署名與歷史紀錄都存在「目前這個瀏覽器的本機空間（LocalStorage）」中。只有「班級進度」在開啟跨電腦同步後會上傳（排程與資料發放狀態，不含學生個資），其他資料不會同步。請固定使用同一台電腦與瀏覽器操作，並避免在無痕模式使用或手動清除瀏覽器網站資料。"
+        },
+        {
+            cat: "共用問題",
+            q: "Q18：上傳 Excel 時跳出「Excel 處理模組載入失敗」或縮網址功能無反應？",
+            a: "網頁版需透過網路載入 Excel 解析套件（SheetJS）與連線至縮網址服務。請確認網路連線正常，並按 Ctrl + F5（Mac 為 Cmd + Shift + R）強制重新整理網頁；若學校或公司防火牆阻擋外部 CDN，建議切換至手機熱點測試。"
         }
     ];
 
@@ -1915,7 +2293,8 @@ function HelpModal({ onClose }) {
     const filteredFaqs = faqList.filter(
         item =>
             item.q.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            item.a.toLowerCase().includes(searchQuery.toLowerCase())
+            item.a.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            item.cat.includes(searchQuery)
     );
 
     const toggleAccordion = (idx) => {
@@ -1961,6 +2340,21 @@ function HelpModal({ onClose }) {
                         </ul>
                     </div>
 
+                    {/* 三個分頁的操作步驟 */}
+                    <div className="bg-slate-900/60 border border-slate-700 rounded-xl p-4 flex flex-col gap-3 text-xs text-slate-300 leading-relaxed">
+                        <h3 className="font-bold text-amber-400 text-sm">🧭 操作說明：三個分頁怎麼用</h3>
+                        {[
+                            ["訊息發送", ["按「輸出Excel 範本」，照欄位填好成績後上傳。", "選月份、訊息內容和篩選條件，必要時填署名。", "在右邊按「複製訊息」逐一傳給家長，傳過的會標記「已傳送」。"]],
+                            ["班級進度", ["每完成一週就點色塊打勾；可新增班級、修改排程內容。", "「資料發放與回收」記錄各班回條、傳單的狀態。", "要跨電腦看同一份進度時，再開啟同步。"]],
+                            ["名單對照", ["放入實際名單和資料庫名單。", "先看「有問題」的學生，查學號、在「修正後」欄修改或新增學生。", "按「匯出 Excel」，要回頭修改就用下方歷史紀錄的「載回修改」。"]]
+                        ].map(([tab, steps]) => (
+                            <div key={tab}>
+                                <b className="text-slate-100">{tab}</b>
+                                <ol className="list-decimal pl-5">{steps.map(t => <li key={t}>{t}</li>)}</ol>
+                            </div>
+                        ))}
+                    </div>
+
                     {/* 區塊二：可搜尋＋摺疊展開 (Accordion) 常見問題 */}
                     <div className="flex flex-col gap-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1983,8 +2377,11 @@ function HelpModal({ onClose }) {
                                 filteredFaqs.map((item, idx) => {
                                     const isOpen = openIndex === idx;
                                     return (
+                                        <React.Fragment key={item.q}>
+                                        {(idx === 0 || filteredFaqs[idx - 1].cat !== item.cat) && (
+                                            <h4 className="text-xs font-bold text-amber-400 pt-2">【{item.cat}】</h4>
+                                        )}
                                         <div
-                                            key={idx}
                                             className={`border rounded-xl transition-colors overflow-hidden ${
                                                 isOpen
                                                     ? "bg-slate-900/90 border-amber-500/50"
@@ -2006,6 +2403,7 @@ function HelpModal({ onClose }) {
                                                 </div>
                                             )}
                                         </div>
+                                        </React.Fragment>
                                     );
                                 })
                             )}
