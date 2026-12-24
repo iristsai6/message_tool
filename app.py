@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtGui import QColor, QIcon
 
-APP_VERSION = "v2.0.0"
+APP_VERSION = "v3.0.0"
 
 # --- 原子寫入 (Atomic Write) 函式 ---
 def save_json_safely(data, target_file="history.json"):
@@ -84,7 +84,7 @@ class HelpDialog(QDialog):
         header_label = QLabel(
             f"<div style='background-color:#1e293b; color:#f8fafc; padding:12px; border-radius:6px;'>"
             f"<b style='font-size:15px; color:#fbbf24;'>📌 批次模板生成小工具 {APP_VERSION} (Python PyQt6 桌面版)</b><br>"
-            f"<span style='font-size:12px; color:#cbd5e1;'>v2.0.0 更新：整合班級群組管理與區分頁籤、縮網址小工具、按鈕化篩選條件與 Excel 範本匯出。</span>"
+            f"<span style='font-size:12px; color:#cbd5e1;'>v3.0.0 更新：修正匯入與傳送標記問題，新增缺席關懷與閱讀提醒範本。班級進度與名單對照功能僅網頁版提供。</span>"
             f"</div>"
         )
         layout.addWidget(header_label)
@@ -446,7 +446,10 @@ class BatchProcessThread(QThread):
     def run(self):
         try:
             if self.file_path.lower().endswith('.csv'):
-                df = pd.read_csv(self.file_path)
+                try:
+                    df = pd.read_csv(self.file_path, encoding="utf-8-sig")
+                except UnicodeDecodeError:
+                    df = pd.read_csv(self.file_path, encoding="cp950")
             else:
                 df = pd.read_excel(self.file_path)
             
@@ -508,6 +511,7 @@ class BatchProcessThread(QThread):
                     var_name = match[0] if match[0] else match[1]
                     tag = f"__{var_name}__" if match[0] else f"{{{var_name}}}"
                     lower_var_name = var_name.strip().lower()
+                    lower_var_name = {"姓名": "studentname", "英文名": "englishname", "班級": "class", "小考分數": "test_score", "小說分數": "bookscore"}.get(lower_var_name, lower_var_name)
                     
                     if "bookscore" in lower_var_name or "book_score" in lower_var_name:
                         target_col = active_book_col
@@ -566,6 +570,7 @@ class MainWindow(QMainWindow):
             
         self.excel_path = ""
         self.generated_data = []
+        self.sent_keys = set()  # 已傳送紀錄，名單重算後仍保留標記
         self.selected_class_filter = "ALL"
         
         self.class_standards = {
@@ -574,15 +579,16 @@ class MainWindow(QMainWindow):
         }
         self.templates = {
             "預設英文學習狀況回報": (
-                "家長您好，和您分享孩子近期的英文學習狀況。\n\n"
-                "{studentName}最近三次小考成績從 70 分、80 分進步到{test_score} 分，單字掌握比之前穩定；課堂上也開始能用完整句子回答問題。\n\n"
-                "目前需要加強的是\n\n"
-                "🔺 {加強項目}。\n"
-                "🔺 閱讀提升一個level的小說。\n"
-                "🔺 本班講師規定目標，目前累積到{BookScore}分！\n\n"
-                "另外，本週有一項錄音尚未繳交。\n"
-                "📍老師檢查方式會先確認完成狀況，再檢查發音與流暢度。\n\n"
-                "我們已與講師確認，接下來會先帶孩子示範一次故事摘要，與朗讀。請孩子於下週上課前完成小說閱讀及補交錄音。"
+                "家長您好，和您分享孩子近期的英文學習狀況。\n\n{studentName}本次小考成績為 {test_score} 分，目前小說讀本累積 {BookScore} 分。\n\n目前需要加強的是\n\n🔺 {加強項目}。\n\n請協助提醒孩子於下週上課前完成小說閱讀與複習，謝謝您！"
+            ),
+            "小說閱讀提醒（留校）": (
+                "家長您好～😊\n\n老師近期有觀察到{姓名}的小說閱讀量較不足，希望能協助{姓名}建立更穩定的英文閱讀習慣。\n\n想請問家長，今天下課後方便讓{姓名}留在教室閱讀至晚上 10:00 嗎？我們這邊也會與{姓名}溝通，提醒{姓名}平時要安排固定的閱讀時間，並養成主動還書的習慣。\n\n希望透過老師與家長一起督促，讓{姓名}慢慢提升閱讀量，持續累積英文實力唷！❤️"
+            ),
+            "缺席關懷（先打電話）": (
+                "{姓名}家長您好 ❤️\n剛剛有撥電話過去但未接通。\n因目前還沒有看到{姓名}到班，想先跟您確認一下，{姓名}今天是否有臨時行程或請假的安排呢？\n因為我們很關心{姓名}的出席狀況，再麻煩家長有空時回覆我們喔~謝謝您！"
+            ),
+            "缺席關懷（家長回覆後）": (
+                "好的!了解了！❤️\n謝謝您告知我們，讓我們能掌握{姓名}的狀況。\n這邊再麻煩家長協助完成請假申請，我們收到後會依照班級規定協助提供請假補課連結給您。\n之後若有需要請假，都可以透過官方LINE下方表單填寫請假申請，讓我們能更完整地掌握{姓名}的出席及課程安排。\n如果操作上有任何問題，也都可以再跟我們說，我們會協助您處理喔！"
             ),
             "群發訊息": (
                 "家長您好，提醒您{studentName}本週須參加{class}大會考唷！逾時十分鐘則不予入場考試!!"
@@ -1062,11 +1068,18 @@ class MainWindow(QMainWindow):
         file_name, _ = QFileDialog.getOpenFileName(self, "選擇 Excel / CSV 檔案", "", "Spreadsheet Files (*.xlsx *.xls *.csv)")
         if file_name:
             self.excel_path = file_name
+            self.sent_keys.clear()
             self.selected_class_filter = "ALL"
             self.file_label.setText(f"已選擇：{os.path.basename(file_name)}")
             self.reload_same_excel()
 
+    @staticmethod
+    def sent_key(item):
+        return (item["student_class"], item["student_mec"], item["student_name"], item["generated_text"])
+
     def handle_process_finished(self, results):
+        for item in results:
+            item["processed"] = self.sent_key(item) in self.sent_keys
         self.generated_data = results
         self.reload_same_btn.setEnabled(True)
         self.reload_same_btn.setText("🔄 重新載入")
@@ -1143,6 +1156,7 @@ class MainWindow(QMainWindow):
     def copy_single_and_mark(self, target_item):
         QApplication.clipboard().setText(target_item["generated_text"])
         target_item["processed"] = True
+        self.sent_keys.add(self.sent_key(target_item))
         self.render_table()
 
     def handle_process_error(self, err_msg):
