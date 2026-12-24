@@ -1109,6 +1109,13 @@ function RosterTab() {
                             </select>
                             <button type="button" onClick={exportResult} disabled={!shown.length && !added.length} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded px-3 py-1 text-sm disabled:opacity-40">匯出 Excel</button>
                         </div>
+                        <details className="bg-sky-500/10 border border-sky-500/30 rounded-xl px-3 py-2 text-xs text-slate-200">
+                            <summary className="cursor-pointer font-bold text-sky-300">💡 小提示：查學號和小說分數（點擊展開／收合）</summary>
+                            <ol className="list-decimal pl-5 pt-2 leading-relaxed">
+                                <li>到學管系統搜尋該班學生的姓名，找到學號。</li>
+                                <li>到借書紀錄網站用學號查詢，取得小說分數。</li>
+                            </ol>
+                        </details>
                         <p className="text-xs text-slate-400">💡 修改資料時：按 Enter 往下一列，Shift＋Enter 往上一列，按 Tab 往右一格。</p>
                         <div className="overflow-x-auto custom-scrollbar bg-slate-800 border border-slate-700 rounded-xl">
                             <table className="w-full text-sm text-left">
