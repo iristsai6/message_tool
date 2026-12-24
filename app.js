@@ -900,7 +900,7 @@ function RosterTab() {
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(corrected), "修正後名單");
         window.XLSX.writeFile(wb, "名單對照結果.xlsx");
     };
-    const person = (r) => r ? <span>{r.id || "（無學號）"}　{r.name}　<span className="text-slate-400">{r.en}　{r.cls}</span>{Object.keys(r.scores).map(m => <span key={m} className="block text-xs text-slate-400">{m}月小說：{r.scores[m] || "未填"}</span>)}</span> : <span className="text-slate-500">—</span>;
+    const person = (r) => r ? <span>{r.id ? `${r.id}　` : ""}{r.name}　<span className="text-slate-400">{r.en}　{r.cls}</span>{Object.keys(r.scores).map(m => <span key={m} className="block text-xs text-slate-400">{m}月小說：{r.scores[m] || "未填"}</span>)}</span> : <span className="text-slate-500">—</span>;
     const chip = (key, label) => (
         <button key={key} type="button" onClick={() => setFilter(key)}
             className={`rounded-full px-3 py-1 text-xs border ${filter === key ? "bg-amber-500 text-slate-900 border-amber-500 font-bold" : "bg-slate-800 text-slate-300 border-slate-600"}`}>
