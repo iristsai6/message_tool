@@ -920,7 +920,7 @@ function RosterTab() {
 
     // 手動新增的學生：排在清單最上面，一起匯出
     const [added, setAdded] = useState([]);
-    const [draft, setDraft] = useState({ id: "", name: "", en: "" });
+    const [draft, setDraft] = useState({ id: "", name: "", en: "", scores: {} });
     const [addError, setAddError] = useState("");
     const addStudent = (e) => {
         e.preventDefault();
@@ -929,8 +929,8 @@ function RosterTab() {
         const name = cellText(draft.name), en = cellText(draft.en);
         if (!id && !name && !en) { setAddError("請先填寫學號或姓名"); return; }
         if (id && (added.some(x => x.id === id) || results.some(r => fixed(r).id === id))) { setAddError(`學號 ${id} 已經在清單裡`); return; }
-        setAdded(prev => [{ key: Date.now(), id, name, en }, ...prev]);
-        setDraft({ id: "", name: "", en: "" });
+        setAdded(prev => [{ key: Date.now(), id, name, en, scores: draft.scores }, ...prev]);
+        setDraft({ id: "", name: "", en: "", scores: {} });
         setAddError("");
     };
 
@@ -948,14 +948,14 @@ function RosterTab() {
                 "修正後_姓名": maskName(v.name), "修正後_英文名": v.en, ...scoreCells("修正後_", v)
             };
         });
-        rows.unshift(...added.map(v => ({ "學號": v.id, "修正後_姓名": maskName(v.name), "修正後_英文名": v.en })));
+        rows.unshift(...added.map(v => ({ "學號": v.id, "修正後_姓名": maskName(v.name), "修正後_英文名": v.en, ...scoreCells("修正後_", v) })));
         // 以實際名單為準的完整清單，套用網頁上的修正
         const byRow = new Map(results.filter(r => r.a).map(r => [r.a, r]));
         const corrected = actual.list.map(a => {
             const v = byRow.has(a) ? fixed(byRow.get(a)) : a;
             return { studentMec: v.id, studentName: maskName(v.name), englishName: v.en, class: v.cls, ...scoreCells("", v) };
         });
-        corrected.unshift(...added.map(v => ({ studentMec: v.id, studentName: maskName(v.name), englishName: v.en })));
+        corrected.unshift(...added.map(v => ({ studentMec: v.id, studentName: maskName(v.name), englishName: v.en, ...scoreCells("", v) })));
         const wb = window.XLSX.utils.book_new();
         // 固定欄位順序：新增的學生排在第一列時，欄位才不會亂掉
         const header = ["學號", ...(has("id") ? ["實際_學號"] : []), "實際_姓名", "實際_英文名", ...(has("cls") ? ["實際_班級"] : []),
@@ -990,6 +990,11 @@ function RosterTab() {
                                 <input key={f} aria-label={`新增${label}`} placeholder={label} value={draft[f]} onChange={(e) => setDraft({ ...draft, [f]: e.target.value })}
                                     className={`${w} bg-slate-900 border border-slate-600 rounded px-2 py-1`} />
                             ))}
+                            {months.map(m => (
+                                <input key={m} aria-label={`新增${m}月小說分數`} placeholder={`${m}月小說分數`} inputMode="numeric" value={draft.scores[m] || ""}
+                                    onChange={(e) => setDraft({ ...draft, scores: { ...draft.scores, [m]: e.target.value.trim() } })}
+                                    className="w-32 bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+                            ))}
                             <button type="submit" className="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold rounded px-3 py-1">新增</button>
                             {addError && <span className="text-rose-300">{addError}</span>}
                         </form>
@@ -1017,6 +1022,7 @@ function RosterTab() {
                                             <td className="p-3">
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span>{v.id}</span>{v.id && <CopyButton text={v.id} what="學號" />}<span>{v.name}</span><span className="text-slate-400">{v.en}</span>
+                                                    {months.map(m => scoreOf(v, m) && <span key={m} className="text-xs text-slate-400">{m}月小說：{scoreOf(v, m)}</span>)}
                                                 </div>
                                             </td>
                                             <td className="p-3"><ConfirmButton label="刪除" title="刪除這位新增的學生" onConfirm={() => setAdded(prev => prev.filter(x => x.key !== v.key))} /></td>
