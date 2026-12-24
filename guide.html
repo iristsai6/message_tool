@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>圖文教學｜批次模板生成小工具</title>
+<link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#e2e8f0;font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;line-height:1.7}
+html{scroll-behavior:smooth}
+nav{position:sticky;top:0;background:#111a2e;border-bottom:1px solid #243049;padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+nav a,nav button{font:inherit;font-size:14px;color:#e2e8f0;text-decoration:none;background:#1e293b;border:1px solid #334155;border-radius:999px;padding:4px 14px;cursor:pointer}
+nav button{margin-left:auto;background:#f59e0b;border-color:#f59e0b;color:#111;font-weight:700}
+main{max-width:960px;margin:0 auto;padding:16px}
+h1{font-size:24px}h2{color:#fbbf24;margin:40px 0 4px;scroll-margin-top:70px}
+h3{margin:0 0 4px;font-size:17px}
+section p{margin:0 0 12px}
+article{background:#111a2e;border:1px solid #243049;border-radius:14px;padding:16px;margin:16px 0}
+article img{max-width:100%;height:auto;border-radius:8px;border:1px solid #334155;display:block}
+</style>
+</head>
+<body>
+<nav>
+<a href="#msg">📨 訊息發送</a>
+<a href="#prog">📅 班級進度</a>
+<a href="#roster">🔍 名單對照</a>
+<button type="button" onclick="backToTool()">← 回到工具</button></nav>
+<main>
+<h1>圖文教學</h1>
+<p>三個分頁的用法，截圖裡的學生資料都是示範用的假資料。</p>
+<section id="msg"><h2>📨 訊息發送</h2><p>用成績表批次產生給家長的訊息。</p>
+<article><h3>1. 選訊息、看名單</h3><p>上傳填好的 Excel（還沒有表格就先按右上角「輸出Excel 範本」），確認「對應讀本月份」。左邊挑一則訊息，可直接改文字、填署名；右邊按「群發模式」看全班。</p><img src="guide/msg-main.jpg" alt="選訊息、看名單畫面" loading="lazy"></article>
+<article><h3>2. 縮網址</h3><p>貼上長網址按「縮短」，短網址會自動複製；按「插入模板」就加到訊息最後面。</p><img src="guide/msg-link.jpg" alt="縮網址畫面" loading="lazy"></article>
+<article><h3>3. 複製傳送</h3><p>按「複製訊息」貼給家長，該學生會標記為「已傳送」，不怕漏發或重發。</p><img src="guide/msg-sent.jpg" alt="複製傳送畫面" loading="lazy"></article>
+</section>
+<section id="prog"><h2>📅 班級進度</h2><p>追蹤各班排程與回條、傳單的發放狀況。</p>
+<article><h3>1. 排程表</h3><p>每完成一週就點色塊打勾；下方可以新增班級。白線是今天，紅線是試用期限。</p><img src="guide/prog-schedule.jpg" alt="排程表畫面" loading="lazy"></article>
+<article><h3>2. 回條／傳單發放</h3><p>新增要發的項目後，點按鈕切換：未發 → 已發 → 已收齊。</p><img src="guide/prog-materials.jpg" alt="回條／傳單發放畫面" loading="lazy"></article>
+<article><h3>3. 自訂排程內容</h3><p>可改排程名稱、分組名稱、試用期限和每週內容，點別處就儲存。也能「加一週」、刪除週次、新增分組或把班級移到別組。</p><img src="guide/prog-plan.jpg" alt="自訂排程內容畫面" loading="lazy"></article>
+<article><h3>4. 歷史紀錄</h3><p>每次修改前的版本會自動保留；重要版本可加備註按「儲存目前版本」。改錯了按那一版的「還原」。紀錄只存在這台電腦。</p><img src="guide/prog-history.jpg" alt="歷史紀錄畫面" loading="lazy"></article>
+</section>
+<section id="roster"><h2>🔍 名單對照</h2><p>比對實際名單和資料庫名單，確認小說分數。</p>
+<article><h3>1. 放入兩份名單</h3><p>① 實際學生名單可以直接貼上（去識別化姓名也可以）。② 資料庫名單上傳下載的 CSV。</p><img src="guide/roster-files.jpg" alt="放入兩份名單畫面" loading="lazy"></article>
+<article><h3>2. 查看並修正</h3><p>先看「有問題」的學生。資料庫沒有的，複製姓或英文名去查；查到的學號、分數填進「修正後」欄。Enter 往下、Shift＋Enter 往上、Tab 往右。名單上沒有的學生可以手動新增。</p><img src="guide/roster-result.jpg" alt="查看並修正畫面" loading="lazy"></article>
+<article><h3>3. 儲存與匯出</h3><p>按「儲存紀錄」之後可以「載回修改」；「匯出 Excel」的姓名會去識別化。</p><img src="guide/roster-history.jpg" alt="儲存與匯出畫面" loading="lazy"></article>
+</section>
+</main>
+<script>
+// 從工具開的新分頁直接關掉，原本載入的資料才不會不見；關不掉就回首頁
+function backToTool(){window.close();setTimeout(function(){location.href='./';},200);}
+</script>
+</body>
+</html>

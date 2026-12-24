@@ -1,6 +1,6 @@
 # 🍎 [批次模板生成小工具](https://iristsai6.github.io/message_tool/)
 
-![Version](https://img.shields.io/badge/version-3.0.1-amber)
+![Version](https://img.shields.io/badge/version-3.0.2-amber)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Desktop-slate)
 
@@ -11,6 +11,10 @@
 ---
 
 ## ✨ 核心特色與功能 
+
+*v3.0.2*（網頁版小幅更新）
+
+- **📷 圖文教學**：右上角新增按鈕，開新分頁用截圖說明三個分頁怎麼用（截圖內為示範假資料）。
 
 *v3.0.1*（網頁版小幅更新）
 
