@@ -846,7 +846,11 @@ function RosterPicker({ label, hint, onLoad }) {
 }
 
 // 學號、姓名旁的複製鈕：有些預覽環境擋住 clipboard API，改用舊方法備援
-function CopyButton({ text, what }) {
+// 常見複姓取兩個字，其他取第一個字
+const DOUBLE_SURNAMES = ['歐陽', '司馬', '上官', '諸葛', '司徒', '皇甫', '范姜', '張簡', '欧阳', '司马', '诸葛', '张简'];
+const surnameOf = (name) => DOUBLE_SURNAMES.find(x => name.startsWith(x)) || [...name][0] || "";
+
+function CopyButton({ text, what, label = "複製" }) {
     const [state, setState] = useState("");
     useEffect(() => { setState(""); }, [text]);
     const copy = async () => {
@@ -866,7 +870,7 @@ function CopyButton({ text, what }) {
     return (
         <button type="button" onClick={copy} disabled={!text} aria-label={`複製${what} ${text}`}
             className="text-xs rounded border border-slate-600 px-2 py-1 text-sky-300 hover:bg-slate-700 whitespace-nowrap disabled:opacity-40">
-            {state || "複製"}
+            {state || label}
         </button>
     );
 }
@@ -932,7 +936,7 @@ function RosterTab() {
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(corrected), "修正後名單");
         window.XLSX.writeFile(wb, "名單對照結果.xlsx");
     };
-    const person = (r, copyName) => r ? <span>{r.id && <React.Fragment>{r.id} <CopyButton text={r.id} what="學號" />　</React.Fragment>}{r.name}{copyName && r.name && <React.Fragment> <CopyButton text={r.name} what="姓名" /></React.Fragment>}　<span className="text-slate-400">{r.en}　{r.cls}</span>{Object.keys(r.scores).map(m => <span key={m} className="block text-xs text-slate-400">{m}月小說：{r.scores[m] || "未填"}</span>)}</span> : <span className="text-slate-500">—</span>;
+    const person = (r, copyName) => r ? <span>{r.id && <React.Fragment>{r.id} <CopyButton text={r.id} what="學號" />　</React.Fragment>}{r.name}{copyName && r.name && <React.Fragment> <CopyButton text={surnameOf(r.name)} what="姓" label="複製姓" /></React.Fragment>}　<span className="text-slate-400">{r.en}{copyName && r.en && <React.Fragment> <CopyButton text={r.en} what="英文名" label="複製英文名" /></React.Fragment>}　{r.cls}</span>{Object.keys(r.scores).map(m => <span key={m} className="block text-xs text-slate-400">{m}月小說：{r.scores[m] || "未填"}</span>)}</span> : <span className="text-slate-500">—</span>;
     const chip = (key, label) => (
         <button key={key} type="button" onClick={() => setFilter(key)}
             className={`rounded-full px-3 py-1 text-xs border ${filter === key ? "bg-amber-500 text-slate-900 border-amber-500 font-bold" : "bg-slate-800 text-slate-300 border-slate-600"}`}>
