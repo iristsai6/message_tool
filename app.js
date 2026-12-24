@@ -652,9 +652,42 @@ const headerKey = (h) => String(h ?? '').normalize('NFKC').replace(/[\s_]/g, '')
 const cellText = (v) => String(v ?? '').normalize('NFKC').trim();
 const sameText = (a, b) => a.replace(/\s/g, '').toLowerCase() === b.replace(/\s/g, '').toLowerCase();
 
-// 在前 10 列裡找有「學號」欄的那一列當標題列
+// 姓名比對：實際名單常把中間字遮成 O／○，遮住的字視為相符
+const isMask = (c) => 'Oo○〇◯*'.includes(c);
+const sameName = (a, b) => {
+    const x = [...a.replace(/\s/g, '')], y = [...b.replace(/\s/g, '')];
+    if (!/[\u3400-\u9fff]/.test(a)) return sameText(a, b);
+    return x.length === y.length && x.every((c, i) => c === y[i] || isMask(c) || isMask(y[i]));
+};
+const hasMask = (name) => /[\u3400-\u9fff]/.test(name) && [...name].some(isMask);
+
+// 沒有標題列時，依內容猜哪一欄是學號、姓名、英文名
+function guessColumns(rows) {
+    const tests = { id: /^\d{4,5}$/, name: /^(?=.*[\u3400-\u9fff])[\u3400-\u9fffOo○〇◯*]{2,5}$/, en: /^[A-Za-z][A-Za-z .'-]*$/ };
+    const width = Math.max(0, ...rows.map(r => r.length));
+    const col = {};
+    Object.entries(tests).forEach(([field, re]) => {
+        for (let i = 0; i < width; i++) {
+            const cells = rows.map(r => cellText(r[i])).filter(Boolean);
+            if (cells.length && cells.filter(c => re.test(c)).length >= cells.length * 0.8) { col[field] = i; break; }
+        }
+    });
+    return col.name !== undefined && col.en !== undefined ? col : null;
+}
+
+// 在前 10 列裡找標題列：要有學號＋姓名（或英文名），或姓名＋英文名
 function parseRoster(sheet) {
     const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    const build = (h, col, scoreCols, months) => ({
+        col, months,
+        list: rows.slice(h + 1).map((r, i) => {
+            const get = (f) => col[f] === undefined ? '' : cellText(r[col[f]]);
+            let id = get('id');
+            if (/^\d{1,4}$/.test(id)) id = id.padStart(5, '0');
+            const scores = Object.fromEntries(months.map(m => [m, cellText(r[scoreCols[m]])]));
+            return { row: h + i + 2, id, name: get('name'), en: get('en'), cls: get('cls'), scores };
+        }).filter(r => r.id || r.name || r.en)
+    });
     for (let h = 0; h < Math.min(rows.length, 10); h++) {
         const heads = rows[h].map(headerKey);
         const col = {};
@@ -662,24 +695,19 @@ function parseRoster(sheet) {
             const found = names.map(n => heads.indexOf(n)).find(i => i >= 0);
             if (found !== undefined) col[field] = found;
         });
-        if (col.id === undefined || (col.name === undefined && col.en === undefined)) continue;
+        const hasName = col.name !== undefined, hasEn = col.en !== undefined;
+        if (!((col.id !== undefined && (hasName || hasEn)) || (hasName && hasEn))) continue;
         // 小說分數欄：BookScore(11) 這類；同一個月同時有 count 和 score 時用 score
         const scoreCols = {};
         rows[h].forEach((title, i) => {
             const m = bookColumnMonth(title);
             if (m !== null && (scoreCols[m] === undefined || /score/i.test(String(title).normalize('NFKC')))) scoreCols[m] = i;
         });
-        const months = Object.keys(scoreCols).map(Number).sort((a, b) => a - b);
-        const list = rows.slice(h + 1).map((r, i) => {
-            const get = (f) => col[f] === undefined ? '' : cellText(r[col[f]]);
-            let id = get('id');
-            if (/^\d{1,4}$/.test(id)) id = id.padStart(5, '0');
-            const scores = Object.fromEntries(months.map(m => [m, cellText(r[scoreCols[m]])]));
-            return { row: h + i + 2, id, name: get('name'), en: get('en'), cls: get('cls'), scores };
-        }).filter(r => r.id || r.name || r.en);
-        return { list, col, months };
+        return build(h, col, scoreCols, Object.keys(scoreCols).map(Number).sort((a, b) => a - b));
     }
-    return { error: "找不到標題列。需要有「學號（或 id、studentMec）」，以及姓名或英文名欄位。" };
+    const guessed = guessColumns(rows);
+    if (guessed) return build(-1, guessed, {}, []);
+    return { error: "看不懂這個工作表。需要有學號加姓名（或英文名），或是姓名加英文名兩欄。" };
 }
 
 const sameScore = (a, b) => a === b || (a !== '' && b !== '' && Number(a) === Number(b));
@@ -694,26 +722,43 @@ function compareRosters(actual, db) {
     const A = group(actual.list), D = group(db.list);
     const onlyA = [], onlyD = [];
     [["實際名單", actual.list, A], ["資料庫", db.list, D]].forEach(([label, list, map]) => {
-        list.filter(r => !r.id).forEach(r => out.push({ type: "缺學號", note: `${label}第 ${r.row} 列`, a: label === "實際名單" ? r : null, d: label === "資料庫" ? r : null }));
+        const source = label === "實際名單" ? actual : db;
+        if (source.col.id !== undefined) list.filter(r => !r.id).forEach(r => out.push({ type: "缺學號", note: `${label}第 ${r.row} 列`, a: label === "實際名單" ? r : null, d: label === "資料庫" ? r : null }));
         map.forEach((rs) => { if (rs.length > 1) out.push({ type: "學號重複", note: `${label}第 ${rs.map(r => r.row).join('、')} 列`, a: label === "實際名單" ? rs[0] : null, d: label === "資料庫" ? rs[0] : null }); });
     });
-    A.forEach(([a], id) => {
-        if (!D.has(id)) { onlyA.push(a); return; }
-        const d = D.get(id)[0];
+    const pair = (a, d) => {
         // 兩邊都有該欄位才比較
         const diff = [["name", "姓名"], ["en", "英文名"]]
-            .filter(([f]) => actual.col[f] !== undefined && db.col[f] !== undefined && !sameText(a[f], d[f]))
+            .filter(([f]) => actual.col[f] !== undefined && db.col[f] !== undefined && !(f === "name" ? sameName : sameText)(a[f], d[f]))
             .map(([, label]) => label);
         const scores = scoreNote(a, d, months);
         out.push({
             type: diff.length ? "資料不同" : scores.length ? "分數不同" : "一致",
             note: [diff.length ? `${diff.join('、')}不同` : "", ...scores].filter(Boolean).join('；'), a, d
         });
-    });
-    D.forEach(([d], id) => { if (!A.has(id)) onlyD.push(d); });
+    };
+    const byName = actual.col.id === undefined || db.col.id === undefined;
+    if (byName) {
+        // 其中一份沒有學號：先配姓名＋英文名，再配只有一個人符合的姓名
+        const restA = actual.list.slice(), restD = db.list.slice();
+        const take = (match, onlyUnique) => [...restA].forEach(a => {
+            const found = restD.filter(d => match(a, d));
+            if (!found.length || (onlyUnique && found.length > 1)) return;
+            restA.splice(restA.indexOf(a), 1);
+            restD.splice(restD.indexOf(found[0]), 1);
+            pair(a, found[0]);
+        });
+        take((a, d) => a.name && sameName(a.name, d.name) && sameText(a.en, d.en), false);
+        take((a, d) => a.name && sameName(a.name, d.name), true);
+        onlyA.push(...restA);
+        onlyD.push(...restD);
+    } else {
+        A.forEach(([a], id) => { if (D.has(id)) pair(a, D.get(id)[0]); else onlyA.push(a); });
+        D.forEach(([d], id) => { if (!A.has(id)) onlyD.push(d); });
+    }
     // 學號對不上、但姓名相同：很可能是學號打錯
     onlyA.forEach(a => {
-        const i = onlyD.findIndex(d => a.name && d.name && sameText(a.name, d.name));
+        const i = byName ? -1 : onlyD.findIndex(d => a.name && d.name && sameName(a.name, d.name));
         if (i >= 0) {
             const d = onlyD.splice(i, 1)[0];
             out.push({ type: "學號可能有誤", note: ["姓名相同、學號不同", ...scoreNote(a, d, months)].join('；'), a, d });
@@ -726,6 +771,21 @@ function compareRosters(actual, db) {
 
 const ROSTER_TYPES = ["分數不同", "資料不同", "學號可能有誤", "資料庫沒有", "實際名單沒有", "學號重複", "缺學號", "一致"];
 
+// 貼上的名單：從試算表複製會是 Tab 分隔；手打的可用逗號或空白
+function pastedRows(text) {
+    return text.split(/\r?\n/).filter(line => line.trim()).map(line => {
+        if (/\t/.test(line)) return line.split('\t').map(c => c.trim());
+        if (/[,，]/.test(line)) return line.split(/[,，]/).map(c => c.trim());
+        // 空白分隔：連續的英文單字算同一個英文名
+        return line.trim().split(/\s+/).reduce((cells, word) => {
+            const latin = /^[A-Za-z.'-]+$/;
+            if (cells.length && latin.test(word) && latin.test(cells[cells.length - 1].split(' ')[0])) cells[cells.length - 1] += ' ' + word;
+            else cells.push(word);
+            return cells;
+        }, []);
+    });
+}
+
 function RosterPicker({ label, hint, onLoad }) {
     const [book, setBook] = useState(null);
     const [sheet, setSheet] = useState("");
@@ -734,6 +794,13 @@ function RosterPicker({ label, hint, onLoad }) {
     const pick = (wb, name) => {
         setSheet(name);
         const parsed = parseRoster(wb.Sheets[name]);
+        setInfo(parsed.error || `讀到 ${parsed.list.length} 位`);
+        onLoad(parsed.error ? null : parsed);
+    };
+    const paste = (text) => {
+        setBook(null);
+        if (!text.trim()) { setInfo(""); onLoad(null); return; }
+        const parsed = parseRoster(window.XLSX.utils.aoa_to_sheet(pastedRows(text)));
         setInfo(parsed.error || `讀到 ${parsed.list.length} 位`);
         onLoad(parsed.error ? null : parsed);
     };
@@ -764,6 +831,8 @@ function RosterPicker({ label, hint, onLoad }) {
             <span className="font-bold text-slate-200">{label}</span>
             <span className="text-xs text-slate-400">{hint}</span>
             <input type="file" accept=".xlsx,.xls,.csv" onChange={open} />
+            <textarea aria-label={`貼上${label}`} rows={4} onChange={(e) => paste(e.target.value)} placeholder={"或直接貼上，一行一位，例如：\n王O明\tKevin"}
+                className="bg-slate-900 border border-slate-600 rounded px-2 py-1 text-slate-100" />
             {book && book.SheetNames.length > 1 && (
                 <label className="flex items-center gap-2">工作表
                     <select value={sheet} onChange={(e) => pick(book, e.target.value)} className="bg-slate-900 border border-slate-600 rounded px-2 py-1">
@@ -787,7 +856,15 @@ function RosterTab() {
     // 網頁上直接修正：以比對結果為索引，換檔案就清空
     const [edits, setEdits] = useState(new Map());
     useEffect(() => { setEdits(new Map()); }, [results]);
-    const fixed = (r) => ({ ...(r.a || r.d), done: false, ...edits.get(r) });
+    const merged = (r) => {
+        const { a, d } = r;
+        if (!a || !d) return a || d;
+        return {
+            id: a.id || d.id, name: !a.name || hasMask(a.name) ? d.name : a.name, en: a.en || d.en, cls: a.cls || d.cls,
+            scores: { ...d.scores, ...Object.fromEntries(Object.entries(a.scores).filter(([, v]) => v !== '')) }
+        };
+    };
+    const fixed = (r) => ({ ...merged(r), done: false, ...edits.get(r) });
     const setFix = (r, change) => setEdits(prev => new Map(prev).set(r, { ...prev.get(r), ...change }));
     const results = useMemo(() => actual && db ? compareRosters(actual, db) : [], [actual, db]);
     const shown = results
@@ -816,7 +893,7 @@ function RosterTab() {
         const byRow = new Map(results.filter(r => r.a).map(r => [r.a, r]));
         const corrected = actual.list.map(a => {
             const v = byRow.has(a) ? fixed(byRow.get(a)) : a;
-            return { "學號": v.id, "姓名": v.name, "英文名": v.en, "班級": v.cls, ...scoreCells("", v) };
+            return { studentMec: v.id, studentName: v.name, englishName: v.en, class: v.cls, ...scoreCells("", v) };
         });
         const wb = window.XLSX.utils.book_new();
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(rows), "對照結果");
@@ -837,7 +914,7 @@ function RosterTab() {
                 <RosterPicker label="① 實際學生名單" hint="現在真的在班上的學生" onLoad={setActual} />
                 <RosterPicker label="② 資料庫名單" hint="從資料庫匯出的名單" onLoad={setDb} />
             </div>
-            <p className="text-xs text-slate-400">用學號比對中文姓名、英文名與小說分數（欄名如 BookScore(11)，兩份都有的月份才比）。檔案只在這台電腦的瀏覽器裡處理，不會儲存或上傳；網頁上的修正在重新整理後會消失，記得匯出。</p>
+            <p className="text-xs text-slate-400">有學號就用學號比對，名單沒有學號時改用姓名＋英文名（姓名中間的 O 視為相符）。小說分數欄名如 BookScore(11)，兩份都有的月份才比。檔案只在這台電腦的瀏覽器裡處理，不會儲存或上傳；網頁上的修正在重新整理後會消失，記得匯出。</p>
             <div id="tour-step-roster-result" className="flex flex-col gap-3">
                 {!(actual && db) ? (
                     <p className="text-slate-500 text-center py-8">兩份名單都選好後，這裡會列出差異。</p>
@@ -899,7 +976,7 @@ function RosterTab() {
 }
 
 const ROSTER_TOUR_STEPS = [
-    { targetId: "tour-step-roster-files", icon: "📂", title: "第一步：放入兩份名單", desc: "左邊選實際學生名單，右邊選資料庫匯出的名單。檔案有多個工作表時，可以選要比對哪一個。", tip: "需要有學號欄，以及姓名或英文名欄。" },
+    { targetId: "tour-step-roster-files", icon: "📂", title: "第一步：放入兩份名單", desc: "左邊放實際學生名單，右邊放資料庫匯出的名單，可以選檔案或直接貼上。檔案有多個工作表時，可以選要比對哪一個。", tip: "資料庫名單要有學號；實際名單只有姓名和英文名也可以。" },
     { targetId: "tour-step-roster-result", icon: "🔍", title: "第二步：看差異並匯出", desc: "會分成資料不同、學號可能有誤、只出現在某一邊、學號重複等。可以篩選、依姓名筆畫排序，再匯出成 Excel（順序和畫面一樣）。", tip: "不滿五碼的數字學號會自動補零後再比對。" }
 ];
 
