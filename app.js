@@ -1112,7 +1112,7 @@ function RosterTab() {
                         <details className="bg-sky-500/10 border border-sky-500/30 rounded-xl px-3 py-2 text-xs text-slate-200">
                             <summary className="cursor-pointer font-bold text-sky-300">💡 小提示：查學號和小說分數（點擊展開／收合）</summary>
                             <ol className="list-decimal pl-5 pt-2 leading-relaxed">
-                                <li>到學管系統搜尋該班學生的姓名，找到學號。</li>
+                                <li>到「學員明細」搜尋該班學生的姓名，找到學號。</li>
                                 <li>到借書紀錄網站用學號查詢，取得小說分數。</li>
                             </ol>
                         </details>
