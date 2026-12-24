@@ -661,6 +661,13 @@ const sameName = (a, b) => {
 };
 const hasMask = (name) => /[\u3400-\u9fff]/.test(name) && [...name].some(isMask);
 
+// 中文姓名去識別化：只留頭尾字，兩個字只留姓
+const maskName = (name) => {
+    const c = [...name];
+    if (c.length < 2 || !/[\u3400-\u9fff]/.test(name)) return name;
+    return c.length === 2 ? `${c[0]}O` : `${c[0]}${'O'.repeat(c.length - 2)}${c[c.length - 1]}`;
+};
+
 // 沒有標題列時，依內容猜哪一欄是學號、姓名、英文名
 function guessColumns(rows) {
     const tests = { id: /^\d{4,5}$/, name: /^(?=.*[\u3400-\u9fff])[\u3400-\u9fffOo○〇◯*]{2,5}$/, en: /^[A-Za-z][A-Za-z .'-]*$/ };
@@ -935,7 +942,7 @@ function RosterTab() {
             return {
                 "學號": v.id,
                 ...(has("id") ? { "實際_學號": a.id || "" } : {}),
-                "實際_姓名": a.name || "", "實際_英文名": a.en || "",
+                "實際_姓名": maskName(a.name || ""), "實際_英文名": a.en || "",
                 ...(has("cls") ? { "實際_班級": a.cls || "" } : {}),
                 ...Object.fromEntries(actual.months.map(m => [`實際_BookScore(${m})`, scoreOf(a, m)])),
                 "修正後_姓名": v.name, "修正後_英文名": v.en, ...scoreCells("修正後_", v)
