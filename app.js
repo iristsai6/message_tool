@@ -1093,7 +1093,6 @@ function RosterTab() {
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                             {chip("problem", `有問題 ${results.length - count("一致")}`)}
-                            {ROSTER_TYPES.filter(t => count(t)).map(t => chip(t, `${t} ${count(t)}`))}
                             {chip("ALL", `全部 ${results.length}`)}
                             <select value={order} onChange={(e) => setOrder(e.target.value)} className="ml-auto bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm">
                                 <option value="desc">姓名筆畫：多 → 少</option>
