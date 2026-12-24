@@ -901,7 +901,7 @@ function RosterTab() {
             scores: { ...d.scores, ...Object.fromEntries(Object.entries(a.scores).filter(([, v]) => v !== '')) }
         };
     };
-    const fixed = (r) => ({ ...merged(r), done: false, ...edits.get(r) });
+    const fixed = (r) => ({ ...merged(r), ...edits.get(r) });
     const setFix = (r, change) => setEdits(prev => new Map(prev).set(r, { ...prev.get(r), ...change }));
     const results = useMemo(() => actual && db ? compareRosters(actual, db) : [], [actual, db]);
     // 依目前選的筆畫順序排；沒有姓名的放最後
@@ -1010,10 +1010,10 @@ function RosterTab() {
                         <div className="overflow-x-auto custom-scrollbar bg-slate-800 border border-slate-700 rounded-xl">
                             <table className="w-full text-sm text-left">
                                 <thead className="text-slate-400 border-b border-slate-700">
-                                    <tr><th className="p-3">結果</th><th className="p-3">實際名單</th><th className="p-3">資料庫</th><th className="p-3">修正後（可直接改）</th><th className="p-3">已確認</th></tr>
+                                    <tr><th className="p-3">結果</th><th className="p-3">實際名單</th><th className="p-3">資料庫</th><th className="p-3">修正後（可直接改）</th></tr>
                                 </thead>
                                 <tbody>
-                                    {items.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="5">沒有需要處理的項目 ✔</td></tr>}
+                                    {items.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="4">沒有需要處理的項目 ✔</td></tr>}
                                     {items.map(({ r, v }) => v ? (
                                         <tr key={v.key} className="border-b border-slate-700/60 bg-amber-500/10">
                                             <td className="p-3 text-amber-300">手動新增</td>
@@ -1023,9 +1023,9 @@ function RosterTab() {
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span>{v.id}</span>{v.id && <CopyButton text={v.id} what="學號" />}<span>{v.name}</span><span className="text-slate-400">{v.en}</span>
                                                     {months.map(m => scoreOf(v, m) && <span key={m} className="text-xs text-slate-400">{m}月小說：{scoreOf(v, m)}</span>)}
+                                                    <ConfirmButton label="刪除" title="刪除這位新增的學生" onConfirm={() => setAdded(prev => prev.filter(x => x.key !== v.key))} />
                                                 </div>
                                             </td>
-                                            <td className="p-3"><ConfirmButton label="刪除" title="刪除這位新增的學生" onConfirm={() => setAdded(prev => prev.filter(x => x.key !== v.key))} /></td>
                                         </tr>
                                     ) : (
                                         <tr key={`${r.type}-${r.a ? r.a.row : ""}-${r.d ? r.d.row : ""}-${r.note}`} className="border-b border-slate-700/60">
@@ -1055,7 +1055,6 @@ function RosterTab() {
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="p-3"><input type="checkbox" aria-label="已確認" checked={fixed(r).done} onChange={(e) => setFix(r, { done: e.target.checked })} /></td>
                                         </tr>
                                     ))}
                                 </tbody>
