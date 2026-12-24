@@ -885,6 +885,52 @@ function CopyButton({ text, what, label = "複製" }) {
 // 依姓名（第一個字起）的筆畫排序
 const STROKE_ORDER = new Intl.Collator('zh-Hant-TW-u-co-stroke');
 
+// 名單對照的歷史紀錄：只存在這台電腦的瀏覽器，姓名一律去識別化後才存
+const ROSTER_HISTORY_KEY = 'app_roster_history';
+const loadRosterHistory = () => {
+    try { const v = JSON.parse(localStorage.getItem(ROSTER_HISTORY_KEY)); return Array.isArray(v) ? v : []; }
+    catch (err) { return []; }
+};
+
+function RosterHistory({ entries, onDelete }) {
+    const [open, setOpen] = useState(null);
+    const exportEntry = (entry) => {
+        const months = [...new Set(entry.rows.flatMap(r => Object.keys(r.scores)))].map(Number).sort((a, b) => a - b);
+        const rows = entry.rows.map(r => ({ "學號": r.id, "結果": r.status, "姓名": r.name, "英文名": r.en, ...Object.fromEntries(months.map(m => [`BookScore(${m})`, r.scores[m] || ""])) }));
+        const wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(rows), "歷史紀錄");
+        window.XLSX.writeFile(wb, "名單對照紀錄.xlsx");
+    };
+    return (
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm flex flex-col gap-2">
+            <span className="font-bold text-slate-200">歷史紀錄（{entries.length}）</span>
+            <span className="text-xs text-slate-400">匯出或按「儲存紀錄」時會留一筆，最多 30 筆。只存在這台電腦，姓名以去識別化方式保存。</span>
+            {entries.map(entry => (
+                <div key={entry.key} className="border-t border-slate-700 pt-2">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <span>{entry.time}</span>
+                        <span className="text-slate-400">{entry.note}　共 {entry.rows.length} 位，有問題 {entry.rows.filter(r => r.status !== "一致").length} 位</span>
+                        <button type="button" onClick={() => setOpen(open === entry.key ? null : entry.key)} className="text-xs text-sky-300">{open === entry.key ? "收合" : "查看"}</button>
+                        <button type="button" onClick={() => exportEntry(entry)} className="text-xs text-emerald-300">匯出</button>
+                        <ConfirmButton label="刪除" title="刪除這筆紀錄" onConfirm={() => onDelete(entry.key)} />
+                    </div>
+                    {open === entry.key && (
+                        <ul className="mt-2 flex flex-col gap-1">
+                            {entry.rows.map((r, i) => (
+                                <li key={i} className="flex flex-wrap items-center gap-2">
+                                    <span className={`w-24 text-xs ${r.status === "一致" ? "text-emerald-300" : "text-rose-300"}`}>{r.status}</span>
+                                    <span>{r.id}</span>{r.id && <CopyButton text={r.id} what="學號" />}<span>{r.name}</span><span className="text-slate-400">{r.en}</span>
+                                    {Object.entries(r.scores).map(([m, v]) => v && <span key={m} className="text-xs text-slate-400">{m}月小說：{v}</span>)}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            ))}
+        </div>
+    );
+}
+
 function RosterTab() {
     const [actual, setActual] = useState(null);
     const [db, setDb] = useState(null);
@@ -935,7 +981,25 @@ function RosterTab() {
         setAddError("");
     };
 
+    const [history, setHistory] = useState(loadRosterHistory);
+    const [note, setNote] = useState("");
+    const storeHistory = (next) => {
+        setHistory(next);
+        try { localStorage.setItem(ROSTER_HISTORY_KEY, JSON.stringify(next)); } catch (err) { /* 空間不足時只留在畫面上 */ }
+    };
+    const saveSnapshot = (label) => {
+        const rows = [...results.map(r => ({ status: r.type, v: fixed(r), name: merged(r).name })), ...added.map(v => ({ status: "手動新增", v, name: v.name }))]
+            .sort((x, y) => byName(x.name, y.name))
+            .map(({ status, v }) => ({ status, id: v.id, name: maskName(v.name), en: v.en, scores: { ...v.scores } }));
+        const same = history[0] && JSON.stringify(history[0].rows) === JSON.stringify(rows);
+        if (same && !note.trim()) return;
+        const entry = { key: Date.now(), time: new Date().toLocaleString('zh-TW', { hour12: false }), note: note.trim() || label, rows };
+        storeHistory([entry, ...(same ? history.slice(1) : history)].slice(0, 30));
+        setNote("");
+    };
+
     const exportResult = () => {
+        saveSnapshot("匯出時自動儲存");
         // 只放實際與修正後；實際名單沒有的欄位（學號、班級、分數）就不輸出
         const has = (f) => actual.col[f] !== undefined;
         const rows = items.map(({ r, v: extra }) => {
@@ -977,7 +1041,7 @@ function RosterTab() {
                 <RosterPicker label="① 實際學生名單" hint="現在真的在班上的學生" onLoad={setActual} />
                 <RosterPicker label="② 資料庫名單" hint="從資料庫匯出的名單" onLoad={setDb} />
             </div>
-            <p className="text-xs text-slate-400">有學號就用學號比對，名單沒有學號時改用姓名＋英文名（姓名中間的 O 視為相符）。小說分數欄名如 BookScore(11)，兩份都有的月份才比。檔案只在這台電腦的瀏覽器裡處理，不會儲存或上傳；網頁上的修正在重新整理後會消失，記得匯出。</p>
+            <p className="text-xs text-slate-400">有學號就用學號比對，名單沒有學號時改用姓名＋英文名（姓名中間的 O 視為相符）。小說分數欄名如 BookScore(11)，兩份都有的月份才比。檔案只在這台電腦的瀏覽器裡處理，不會上傳；網頁上的修正在重新整理後會消失，要留下來請匯出或儲存紀錄。</p>
             <div id="tour-step-roster-result" className="flex flex-col gap-3">
                 {!(actual && db) ? (
                     <p className="text-slate-500 text-center py-8">兩份名單都選好後，這裡會列出差異。</p>
@@ -997,6 +1061,10 @@ function RosterTab() {
                             <button type="submit" className="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold rounded px-3 py-1">新增</button>
                             {addError && <span className="text-rose-300">{addError}</span>}
                         </form>
+                        <div className="flex flex-wrap items-center gap-2 text-sm">
+                            <input aria-label="紀錄備註" placeholder="備註（例如班級、月份）" value={note} onChange={(e) => setNote(e.target.value)} className="w-56 bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+                            <button type="button" onClick={() => saveSnapshot("手動儲存")} className="border border-slate-600 rounded px-3 py-1 text-slate-200 hover:bg-slate-700">儲存紀錄</button>
+                        </div>
                         <div className="flex flex-wrap items-center gap-2">
                             {chip("problem", `有問題 ${results.length - count("一致")}`)}
                             {ROSTER_TYPES.filter(t => count(t)).map(t => chip(t, `${t} ${count(t)}`))}
@@ -1063,6 +1131,7 @@ function RosterTab() {
                     </React.Fragment>
                 )}
             </div>
+            <RosterHistory entries={history} onDelete={(key) => storeHistory(history.filter(e => e.key !== key))} />
         </div>
     );
 }
