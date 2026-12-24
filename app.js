@@ -1109,6 +1109,7 @@ function RosterTab() {
                             </select>
                             <button type="button" onClick={exportResult} disabled={!shown.length && !added.length} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded px-3 py-1 text-sm disabled:opacity-40">匯出 Excel</button>
                         </div>
+                        <p className="text-xs text-slate-400">💡 修改資料時：按 Enter 往下一列，按 Tab 往右一格。</p>
                         <div className="overflow-x-auto custom-scrollbar bg-slate-800 border border-slate-700 rounded-xl">
                             <table className="w-full text-sm text-left">
                                 <thead className="text-slate-400 border-b border-slate-700">
@@ -1172,7 +1173,7 @@ function RosterTab() {
 
 const ROSTER_TOUR_STEPS = [
     { targetId: "tour-step-roster-files", icon: "📂", title: "第一步：放入兩份名單", desc: "左邊放實際學生名單，右邊放資料庫匯出的名單，可以選檔案或直接貼上。檔案有多個工作表時，可以選要比對哪一個。", tip: "資料庫名單要有學號；實際名單只有姓名和英文名也可以。" },
-    { targetId: "tour-step-roster-result", icon: "🔍", title: "第二步：看差異並匯出", desc: "會分成資料不同、學號可能有誤、只出現在某一邊、學號重複等。可以篩選、依姓名筆畫排序，再匯出成 Excel（順序和畫面一樣）。", tip: "不滿五碼的數字學號會自動補零後再比對。" }
+    { targetId: "tour-step-roster-result", icon: "🔍", title: "第二步：看差異、修改、匯出", desc: "可切換「有問題」和「全部」、依姓名筆畫排序、新增學生，再匯出成 Excel（姓名會去識別化）。匯出或儲存過的紀錄在下方，可以載回修改。", tip: "在「修正後」欄：Enter 往下一列（Shift+Enter 往上），Tab 往右一格。" }
 ];
 
 function App() {
