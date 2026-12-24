@@ -663,18 +663,32 @@ function parseRoster(sheet) {
             if (found !== undefined) col[field] = found;
         });
         if (col.id === undefined || (col.name === undefined && col.en === undefined)) continue;
+        // 小說分數欄：BookScore(11) 這類；同一個月同時有 count 和 score 時用 score
+        const scoreCols = {};
+        rows[h].forEach((title, i) => {
+            const m = bookColumnMonth(title);
+            if (m !== null && (scoreCols[m] === undefined || /score/i.test(String(title).normalize('NFKC')))) scoreCols[m] = i;
+        });
+        const months = Object.keys(scoreCols).map(Number).sort((a, b) => a - b);
         const list = rows.slice(h + 1).map((r, i) => {
             const get = (f) => col[f] === undefined ? '' : cellText(r[col[f]]);
             let id = get('id');
             if (/^\d{1,4}$/.test(id)) id = id.padStart(5, '0');
-            return { row: h + i + 2, id, name: get('name'), en: get('en'), cls: get('cls') };
+            const scores = Object.fromEntries(months.map(m => [m, cellText(r[scoreCols[m]])]));
+            return { row: h + i + 2, id, name: get('name'), en: get('en'), cls: get('cls'), scores };
         }).filter(r => r.id || r.name || r.en);
-        return { list, col };
+        return { list, col, months };
     }
     return { error: "找不到標題列。需要有「學號（或 id、studentMec）」，以及姓名或英文名欄位。" };
 }
 
+const sameScore = (a, b) => a === b || (a !== '' && b !== '' && Number(a) === Number(b));
+const scoreNote = (a, d, months) => months.filter(m => !sameScore(a.scores[m], d.scores[m]))
+    .map(m => `${m}月小說分數不同（實際 ${a.scores[m] || '未填'}／資料庫 ${d.scores[m] || '未填'}）`);
+
 function compareRosters(actual, db) {
+    // 兩份都有的月份才比分數
+    const months = actual.months.filter(m => db.months.includes(m));
     const out = [];
     const group = (list) => list.reduce((m, r) => (r.id ? m.set(r.id, [...(m.get(r.id) || []), r]) : m), new Map());
     const A = group(actual.list), D = group(db.list);
@@ -690,20 +704,27 @@ function compareRosters(actual, db) {
         const diff = [["name", "姓名"], ["en", "英文名"]]
             .filter(([f]) => actual.col[f] !== undefined && db.col[f] !== undefined && !sameText(a[f], d[f]))
             .map(([, label]) => label);
-        out.push({ type: diff.length ? "資料不同" : "一致", note: diff.length ? `${diff.join('、')}不同` : "", a, d });
+        const scores = scoreNote(a, d, months);
+        out.push({
+            type: diff.length ? "資料不同" : scores.length ? "分數不同" : "一致",
+            note: [diff.length ? `${diff.join('、')}不同` : "", ...scores].filter(Boolean).join('；'), a, d
+        });
     });
     D.forEach(([d], id) => { if (!A.has(id)) onlyD.push(d); });
     // 學號對不上、但姓名相同：很可能是學號打錯
     onlyA.forEach(a => {
         const i = onlyD.findIndex(d => a.name && d.name && sameText(a.name, d.name));
-        if (i >= 0) out.push({ type: "學號可能有誤", note: "姓名相同、學號不同", a, d: onlyD.splice(i, 1)[0] });
+        if (i >= 0) {
+            const d = onlyD.splice(i, 1)[0];
+            out.push({ type: "學號可能有誤", note: ["姓名相同、學號不同", ...scoreNote(a, d, months)].join('；'), a, d });
+        }
         else out.push({ type: "資料庫沒有", note: "", a, d: null });
     });
     onlyD.forEach(d => out.push({ type: "實際名單沒有", note: "", a: null, d }));
     return out;
 }
 
-const ROSTER_TYPES = ["資料不同", "學號可能有誤", "資料庫沒有", "實際名單沒有", "學號重複", "缺學號", "一致"];
+const ROSTER_TYPES = ["分數不同", "資料不同", "學號可能有誤", "資料庫沒有", "實際名單沒有", "學號重複", "缺學號", "一致"];
 
 function RosterPicker({ label, hint, onLoad }) {
     const [book, setBook] = useState(null);
@@ -779,25 +800,30 @@ function RosterTab() {
         });
     const count = (t) => results.filter(r => r.type === t).length;
 
+    const months = [...new Set([...(actual ? actual.months : []), ...(db ? db.months : [])])].sort((a, b) => a - b);
+    const scoreOf = (v, m) => (v && v.scores && v.scores[m]) || "";
+    const scoreCells = (prefix, v) => Object.fromEntries(months.map(m => [`${prefix}BookScore(${m})`, scoreOf(v, m)]));
+
     const exportResult = () => {
         const rows = shown.map(r => ({
             "結果": r.type, "說明": r.note,
             "實際_學號": r.a ? r.a.id : "", "實際_姓名": r.a ? r.a.name : "", "實際_英文名": r.a ? r.a.en : "", "實際_班級": r.a ? r.a.cls : "",
             "資料庫_學號": r.d ? r.d.id : "", "資料庫_姓名": r.d ? r.d.name : "", "資料庫_英文名": r.d ? r.d.en : "", "資料庫_班級": r.d ? r.d.cls : "",
-            "修正後_學號": fixed(r).id, "修正後_姓名": fixed(r).name, "修正後_英文名": fixed(r).en, "已確認": fixed(r).done ? "✔" : ""
+            ...scoreCells("實際_", r.a), ...scoreCells("資料庫_", r.d),
+            "修正後_學號": fixed(r).id, "修正後_姓名": fixed(r).name, "修正後_英文名": fixed(r).en, ...scoreCells("修正後_", fixed(r)), "已確認": fixed(r).done ? "✔" : ""
         }));
         // 以實際名單為準的完整清單，套用網頁上的修正
         const byRow = new Map(results.filter(r => r.a).map(r => [r.a, r]));
         const corrected = actual.list.map(a => {
             const v = byRow.has(a) ? fixed(byRow.get(a)) : a;
-            return { "學號": v.id, "姓名": v.name, "英文名": v.en, "班級": v.cls };
+            return { "學號": v.id, "姓名": v.name, "英文名": v.en, "班級": v.cls, ...scoreCells("", v) };
         });
         const wb = window.XLSX.utils.book_new();
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(rows), "對照結果");
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(corrected), "修正後名單");
         window.XLSX.writeFile(wb, "名單對照結果.xlsx");
     };
-    const person = (r) => r ? <span>{r.id || "（無學號）"}　{r.name}　<span className="text-slate-400">{r.en}　{r.cls}</span></span> : <span className="text-slate-500">—</span>;
+    const person = (r) => r ? <span>{r.id || "（無學號）"}　{r.name}　<span className="text-slate-400">{r.en}　{r.cls}</span>{Object.keys(r.scores).map(m => <span key={m} className="block text-xs text-slate-400">{m}月小說：{r.scores[m] || "未填"}</span>)}</span> : <span className="text-slate-500">—</span>;
     const chip = (key, label) => (
         <button key={key} type="button" onClick={() => setFilter(key)}
             className={`rounded-full px-3 py-1 text-xs border ${filter === key ? "bg-amber-500 text-slate-900 border-amber-500 font-bold" : "bg-slate-800 text-slate-300 border-slate-600"}`}>
@@ -811,7 +837,7 @@ function RosterTab() {
                 <RosterPicker label="① 實際學生名單" hint="現在真的在班上的學生" onLoad={setActual} />
                 <RosterPicker label="② 資料庫名單" hint="從資料庫匯出的名單" onLoad={setDb} />
             </div>
-            <p className="text-xs text-slate-400">用學號比對中文姓名與英文名。檔案只在這台電腦的瀏覽器裡處理，不會儲存或上傳；網頁上的修正在重新整理後會消失，記得匯出。</p>
+            <p className="text-xs text-slate-400">用學號比對中文姓名、英文名與小說分數（欄名如 BookScore(11)，兩份都有的月份才比）。檔案只在這台電腦的瀏覽器裡處理，不會儲存或上傳；網頁上的修正在重新整理後會消失，記得匯出。</p>
             <div id="tour-step-roster-result" className="flex flex-col gap-3">
                 {!(actual && db) ? (
                     <p className="text-slate-500 text-center py-8">兩份名單都選好後，這裡會列出差異。</p>
@@ -845,10 +871,16 @@ function RosterTab() {
                                                         <input key={f} aria-label={`修正後${label}`} value={fixed(r)[f]} onChange={(e) => setFix(r, { [f]: e.target.value })}
                                                             className={`${w} bg-slate-900 border border-slate-600 rounded px-2 py-1`} />
                                                     ))}
+                                                    {months.map(m => (
+                                                        <label key={m} className="text-xs text-slate-400 flex items-center gap-1">{m}月
+                                                            <input aria-label={`修正後${m}月小說分數`} value={scoreOf(fixed(r), m)} onChange={(e) => setFix(r, { scores: { ...fixed(r).scores, [m]: e.target.value } })}
+                                                                className="w-14 bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm text-slate-100" />
+                                                        </label>
+                                                    ))}
                                                     {r.a && r.d && r.type !== "一致" && (
                                                         <React.Fragment>
-                                                            <button type="button" onClick={() => setFix(r, { id: r.a.id, name: r.a.name, en: r.a.en })} className="text-xs text-sky-300">用實際</button>
-                                                            <button type="button" onClick={() => setFix(r, { id: r.d.id, name: r.d.name, en: r.d.en })} className="text-xs text-sky-300">用資料庫</button>
+                                                            <button type="button" onClick={() => setFix(r, { id: r.a.id, name: r.a.name, en: r.a.en, scores: r.a.scores })} className="text-xs text-sky-300">用實際</button>
+                                                            <button type="button" onClick={() => setFix(r, { id: r.d.id, name: r.d.name, en: r.d.en, scores: r.d.scores })} className="text-xs text-sky-300">用資料庫</button>
                                                         </React.Fragment>
                                                     )}
                                                 </div>
