@@ -852,7 +852,7 @@ function RosterTab() {
     const [actual, setActual] = useState(null);
     const [db, setDb] = useState(null);
     const [filter, setFilter] = useState("problem");
-    const [order, setOrder] = useState("desc"); // desc = 筆畫多到少
+    const [order, setOrder] = useState("asc"); // asc = 筆畫少到多
     // 網頁上直接修正：以比對結果為索引，換檔案就清空
     const [edits, setEdits] = useState(new Map());
     useEffect(() => { setEdits(new Map()); }, [results]);
