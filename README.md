@@ -1,6 +1,6 @@
 # 🍎 [批次模板生成小工具](https://iristsai6.github.io/message_tool/)
 
-![Version](https://img.shields.io/badge/version-2.0.0-amber)
+![Version](https://img.shields.io/badge/version-3.0.0-amber)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Desktop-slate)
 
@@ -12,7 +12,7 @@
 
 ## ✨ 核心特色與功能 
 
-*最新更新（網頁版）*
+*v3.0.0*（班級進度、名單對照與同步為網頁版功能）
 
 - **📅 班級進度分頁**：AI Speak 甘特圖排程（可自訂班級、分組、週次與截止日，滑鼠移到色塊上可看該週細項）、資料發放與回收（未發 → 已發 → 已收齊）、歷史紀錄與還原、功能導覽。
 - **🔄 跨電腦同步（選用）**：透過自己的 Google Apps Script 同步班級進度與資料發放紀錄，設定方式見 [`gas/README.md`](gas/README.md)。歷史紀錄只存在本機。

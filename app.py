@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtGui import QColor, QIcon
 
-APP_VERSION = "v2.0.0"
+APP_VERSION = "v3.0.0"
 
 # --- 原子寫入 (Atomic Write) 函式 ---
 def save_json_safely(data, target_file="history.json"):
@@ -84,7 +84,7 @@ class HelpDialog(QDialog):
         header_label = QLabel(
             f"<div style='background-color:#1e293b; color:#f8fafc; padding:12px; border-radius:6px;'>"
             f"<b style='font-size:15px; color:#fbbf24;'>📌 批次模板生成小工具 {APP_VERSION} (Python PyQt6 桌面版)</b><br>"
-            f"<span style='font-size:12px; color:#cbd5e1;'>v2.0.0 更新：整合班級群組管理與區分頁籤、縮網址小工具、按鈕化篩選條件與 Excel 範本匯出。</span>"
+            f"<span style='font-size:12px; color:#cbd5e1;'>v3.0.0 更新：修正匯入與傳送標記問題，新增缺席關懷與閱讀提醒範本。班級進度與名單對照功能僅網頁版提供。</span>"
             f"</div>"
         )
         layout.addWidget(header_label)
