@@ -1109,7 +1109,7 @@ function RosterTab() {
                             </select>
                             <button type="button" onClick={exportResult} disabled={!shown.length && !added.length} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded px-3 py-1 text-sm disabled:opacity-40">匯出 Excel</button>
                         </div>
-                        <p className="text-xs text-slate-400">💡 修改資料時：按 Enter 往下一列，按 Tab 往右一格。</p>
+                        <p className="text-xs text-slate-400">💡 修改資料時：按 Enter 往下一列，Shift＋Enter 往上一列，按 Tab 往右一格。</p>
                         <div className="overflow-x-auto custom-scrollbar bg-slate-800 border border-slate-700 rounded-xl">
                             <table className="w-full text-sm text-left">
                                 <thead className="text-slate-400 border-b border-slate-700">
@@ -2191,28 +2191,94 @@ function HelpModal({ onClose }) {
 
     const faqList = [
         {
+            cat: "訊息發送",
             q: "Q1：為什麼切換「對應讀本月份」或重新載入後，小說分數顯示為 0 或空白？",
-            a: "請確認 Excel 標題列包含 BookScore(月份)（例如 BookScore(11)），且訊息模板內使用 {BookScore} 變數。若瀏覽器曾儲存過舊版模板，請點選「群組與模板管理」，將舊變數 {BookCount} 修改為 {BookScore} 並儲存即可。"
+            a: "請確認 Excel 標題列包含 BookScore(月份)（例如 BookScore(11)），且訊息模板內使用 {BookScore} 變數。畫面上方的月份也要選對。若舊模板還寫著 {BookCount}，請改成 {BookScore} 或 {小說分數}。"
         },
         {
+            cat: "訊息發送",
             q: "Q2：為什麼學生明明有成績，卻被誤判為「未達標」？",
             a: "常見原因有兩個：1. Excel 中的 test_score 或讀本分數欄位留白、輸入全形數字或填入文字（如「缺考」），系統會防呆視為 0 分；2. Excel 的 class 班級名稱多打空白或大小寫不符（例如 150 TH 與設定的 150TH 不符），導致系統改套用「預設小考/小說分數」進行篩選。"
         },
         {
-            q: "Q3：換一台電腦或改用其他瀏覽器開啟，自訂模板與歷史紀錄不見了？",
-            a: "網頁版為了免安裝與保護隱私，所有自訂模板、班級門檻與歷史紀錄皆儲存在「當前瀏覽器的本機空間（LocalStorage）」中，不會上傳至雲端。請固定使用同一台電腦與瀏覽器操作，並避免在無痕模式使用或手動清除瀏覽器網站資料。"
-        },
-        {
-            q: "Q4：上傳 Excel 時跳出「Excel 處理模組載入失敗」或縮網址功能無反應？",
-            a: "網頁版需透過網路載入 Excel 解析套件（SheetJS）與連線至縮網址服務。請確認網路連線正常，並按 Ctrl + F5（Mac 為 Cmd + Shift + R）強制重新整理網頁；若學校或公司防火牆阻擋外部 CDN，建議切換至手機熱點測試。"
-        },
-        {
-            q: "Q5：點擊「複製訊息」按鈕後，貼上時卻沒有內容？",
+            cat: "訊息發送",
+            q: "Q3：點擊「複製訊息」按鈕後，貼上時卻沒有內容？",
             a: "部分瀏覽器安全性設定或內嵌預覽視窗會限制網頁自動寫入剪貼簿。請確認網址列左側的網站權限是否允許「剪貼簿」存取；若仍受限，可直接從右側表格預覽框手動選取文字複製。"
         },
         {
-            q: "Q6：擔心 Excel 欄位名稱打錯或格式不符怎麼辦？",
+            cat: "訊息發送",
+            q: "Q4：擔心 Excel 欄位名稱打錯或格式不符怎麼辦？",
             a: "直接點擊網頁中的「輸出Excel 範本」按鈕，系統會自動下載標準 .xlsx 範例檔（包含 studentMec、class、studentName、englishName、test_score、BookScore(月份) 等標準表頭），並同步複製格式供直接貼上。"
+        },
+        {
+            cat: "訊息發送",
+            q: "Q5：怎麼在訊息裡帶入學生資料？可以改訊息文字嗎？",
+            a: "可以直接在左邊的文字框修改。把游標放在要插入的位置，按「＋ 姓名」「＋ 小說分數」等按鈕就會插入標籤。想保留改好的版本，按「存成我的訊息」。"
+        },
+        {
+            cat: "訊息發送",
+            q: "Q6：訊息最後的「by 名字」怎麼設定？",
+            a: "在左邊「署名」欄填你的名字，每則訊息最後就會加上「by 名字」；留空就不加。署名只存在這台電腦。"
+        },
+        {
+            cat: "訊息發送",
+            q: "Q7：缺席關懷訊息要怎麼使用？",
+            a: "先打電話給家長，沒接通才傳「缺席關懷（先打電話）」。家長回覆之後，再用「缺席關懷（家長回覆後）」。"
+        },
+        {
+            cat: "訊息發送",
+            q: "Q8：Excel 的學號開頭 0 不見了怎麼辦？",
+            a: "不用手動補。純數字且不到 5 碼的學號，系統會自動在前面補 0 成 5 碼。"
+        },
+        {
+            cat: "班級進度",
+            q: "Q9：班級進度要怎麼讓另一台電腦也看到？",
+            a: "在「班級進度」按「同步設定」，兩台電腦貼上同一組 Apps Script 網址與密碼。第一台請用資料最正確的電腦連線。不設定的話，資料只存在各自的電腦。"
+        },
+        {
+            cat: "班級進度",
+            q: "Q10：班級排程改錯或刪錯了，可以救回來嗎？",
+            a: "可以。到「班級進度」的歷史紀錄，找到要的版本按「還原」再確認。最多保留 30 筆，只存在這台電腦；開啟同步時，還原會覆蓋大家看到的進度。"
+        },
+        {
+            cat: "名單對照",
+            q: "Q11：名單對照要怎麼放資料？",
+            a: "① 實際學生名單：從試算表複製後直接貼上，或選檔案，沒有學號也可以。② 資料庫名單：上傳下載的 CSV 或 Excel。兩份都有同一個月份的 BookScore(月份) 欄，才會比對小說分數。"
+        },
+        {
+            cat: "名單對照",
+            q: "Q12：實際名單的姓名是「王O明」，可以比對嗎？",
+            a: "可以。O、○ 會當成任意一個字，沒有學號時用姓名加英文名配對。同班有相似姓名時，請確認英文名是否正確。"
+        },
+        {
+            cat: "名單對照",
+            q: "Q13：「資料庫沒有」的學生要怎麼處理？",
+            a: "用旁邊的「複製姓」或「複製英文名」到資料庫網站查學號，查到後填進「修正後」欄。名單上完全沒有的學生，可以用上方的「新增學生」加入。"
+        },
+        {
+            cat: "名單對照",
+            q: "Q14：名單對照怎麼快速修改資料？",
+            a: "在「修正後」欄：按 Enter 往下一列，Shift＋Enter 往上一列，Tab 往右一格。"
+        },
+        {
+            cat: "名單對照",
+            q: "Q15：重新整理網頁後，名單對照的資料不見了？",
+            a: "目前比對中的名單不會自動保留。離開前請按「儲存紀錄」（匯出時也會自動留一筆），之後在下方歷史紀錄按「載回修改」。"
+        },
+        {
+            cat: "名單對照",
+            q: "Q16：名單對照匯出的 Excel 為什麼姓名是「王O明」？",
+            a: "為了保護學生個資，匯出檔和歷史紀錄中的姓名都會去識別化；學號保留完整，可以用學號對回資料庫。"
+        },
+        {
+            cat: "共用問題",
+            q: "Q17：換一台電腦或改用其他瀏覽器開啟，自訂模板與歷史紀錄不見了？",
+            a: "網頁版的自訂模板、班級門檻、署名與歷史紀錄都存在「目前這個瀏覽器的本機空間（LocalStorage）」中。只有「班級進度」在開啟跨電腦同步後會上傳（排程與資料發放狀態，不含學生個資），其他資料不會同步。請固定使用同一台電腦與瀏覽器操作，並避免在無痕模式使用或手動清除瀏覽器網站資料。"
+        },
+        {
+            cat: "共用問題",
+            q: "Q18：上傳 Excel 時跳出「Excel 處理模組載入失敗」或縮網址功能無反應？",
+            a: "網頁版需透過網路載入 Excel 解析套件（SheetJS）與連線至縮網址服務。請確認網路連線正常，並按 Ctrl + F5（Mac 為 Cmd + Shift + R）強制重新整理網頁；若學校或公司防火牆阻擋外部 CDN，建議切換至手機熱點測試。"
         }
     ];
 
@@ -2220,7 +2286,8 @@ function HelpModal({ onClose }) {
     const filteredFaqs = faqList.filter(
         item =>
             item.q.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            item.a.toLowerCase().includes(searchQuery.toLowerCase())
+            item.a.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            item.cat.includes(searchQuery)
     );
 
     const toggleAccordion = (idx) => {
@@ -2266,6 +2333,21 @@ function HelpModal({ onClose }) {
                         </ul>
                     </div>
 
+                    {/* 三個分頁的操作步驟 */}
+                    <div className="bg-slate-900/60 border border-slate-700 rounded-xl p-4 flex flex-col gap-3 text-xs text-slate-300 leading-relaxed">
+                        <h3 className="font-bold text-amber-400 text-sm">🧭 操作說明：三個分頁怎麼用</h3>
+                        {[
+                            ["訊息發送", ["按「輸出Excel 範本」，照欄位填好成績後上傳。", "選月份、訊息內容和篩選條件，必要時填署名。", "在右邊按「複製訊息」逐一傳給家長，傳過的會標記「已傳送」。"]],
+                            ["班級進度", ["每完成一週就點色塊打勾；可新增班級、修改排程內容。", "「資料發放與回收」記錄各班回條、傳單的狀態。", "要跨電腦看同一份進度時，再開啟同步。"]],
+                            ["名單對照", ["放入實際名單和資料庫名單。", "先看「有問題」的學生，查學號、在「修正後」欄修改或新增學生。", "按「匯出 Excel」，要回頭修改就用下方歷史紀錄的「載回修改」。"]]
+                        ].map(([tab, steps]) => (
+                            <div key={tab}>
+                                <b className="text-slate-100">{tab}</b>
+                                <ol className="list-decimal pl-5">{steps.map(t => <li key={t}>{t}</li>)}</ol>
+                            </div>
+                        ))}
+                    </div>
+
                     {/* 區塊二：可搜尋＋摺疊展開 (Accordion) 常見問題 */}
                     <div className="flex flex-col gap-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -2288,8 +2370,11 @@ function HelpModal({ onClose }) {
                                 filteredFaqs.map((item, idx) => {
                                     const isOpen = openIndex === idx;
                                     return (
+                                        <React.Fragment key={item.q}>
+                                        {(idx === 0 || filteredFaqs[idx - 1].cat !== item.cat) && (
+                                            <h4 className="text-xs font-bold text-amber-400 pt-2">【{item.cat}】</h4>
+                                        )}
                                         <div
-                                            key={idx}
                                             className={`border rounded-xl transition-colors overflow-hidden ${
                                                 isOpen
                                                     ? "bg-slate-900/90 border-amber-500/50"
@@ -2311,6 +2396,7 @@ function HelpModal({ onClose }) {
                                                 </div>
                                             )}
                                         </div>
+                                        </React.Fragment>
                                     );
                                 })
                             )}
