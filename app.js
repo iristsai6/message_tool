@@ -911,6 +911,22 @@ function RosterTab() {
     const scoreOf = (v, m) => (v && v.scores && v.scores[m]) || "";
     const scoreCells = (prefix, v) => Object.fromEntries(months.map(m => [`${prefix}BookScore(${m})`, scoreOf(v, m)]));
 
+    // 手動新增的學生：排在清單最上面，一起匯出
+    const [added, setAdded] = useState([]);
+    const [draft, setDraft] = useState({ id: "", name: "", en: "" });
+    const [addError, setAddError] = useState("");
+    const addStudent = (e) => {
+        e.preventDefault();
+        let id = cellText(draft.id);
+        if (/^\d{1,4}$/.test(id)) id = id.padStart(5, '0');
+        const name = cellText(draft.name), en = cellText(draft.en);
+        if (!id && !name && !en) { setAddError("請先填寫學號或姓名"); return; }
+        if (id && (added.some(x => x.id === id) || results.some(r => fixed(r).id === id))) { setAddError(`學號 ${id} 已經在清單裡`); return; }
+        setAdded(prev => [{ key: Date.now(), id, name, en }, ...prev]);
+        setDraft({ id: "", name: "", en: "" });
+        setAddError("");
+    };
+
     const exportResult = () => {
         // 只放實際與修正後；實際名單沒有的欄位（學號、班級、分數）就不輸出
         const has = (f) => actual.col[f] !== undefined;
@@ -925,15 +941,20 @@ function RosterTab() {
                 "修正後_姓名": v.name, "修正後_英文名": v.en, ...scoreCells("修正後_", v)
             };
         });
+        rows.unshift(...added.map(v => ({ "學號": v.id, "修正後_姓名": v.name, "修正後_英文名": v.en })));
         // 以實際名單為準的完整清單，套用網頁上的修正
         const byRow = new Map(results.filter(r => r.a).map(r => [r.a, r]));
         const corrected = actual.list.map(a => {
             const v = byRow.has(a) ? fixed(byRow.get(a)) : a;
             return { studentMec: v.id, studentName: v.name, englishName: v.en, class: v.cls, ...scoreCells("", v) };
         });
+        corrected.unshift(...added.map(v => ({ studentMec: v.id, studentName: v.name, englishName: v.en })));
         const wb = window.XLSX.utils.book_new();
-        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(rows), "對照結果");
-        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(corrected), "修正後名單");
+        // 固定欄位順序：新增的學生排在第一列時，欄位才不會亂掉
+        const header = ["學號", ...(has("id") ? ["實際_學號"] : []), "實際_姓名", "實際_英文名", ...(has("cls") ? ["實際_班級"] : []),
+            ...actual.months.map(m => `實際_BookScore(${m})`), "修正後_姓名", "修正後_英文名", ...months.map(m => `修正後_BookScore(${m})`)];
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(rows, { header }), "對照結果");
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(corrected, { header: ["studentMec", "studentName", "englishName", "class", ...months.map(m => `BookScore(${m})`)] }), "修正後名單");
         window.XLSX.writeFile(wb, "名單對照結果.xlsx");
     };
     const person = (r, copyName) => r ? <span>{r.id && <React.Fragment>{r.id} <CopyButton text={r.id} what="學號" />　</React.Fragment>}{r.name}{copyName && r.name && <React.Fragment> <CopyButton text={surnameOf(r.name)} what="姓" label="複製姓" /></React.Fragment>}　<span className="text-slate-400">{r.en}{copyName && r.en && <React.Fragment> <CopyButton text={r.en} what="英文名" label="複製英文名" /></React.Fragment>}　{r.cls}</span>{Object.keys(r.scores).map(m => <span key={m} className="block text-xs text-slate-400">{m}月小說：{r.scores[m] || "未填"}</span>)}</span> : <span className="text-slate-500">—</span>;
@@ -956,6 +977,15 @@ function RosterTab() {
                     <p className="text-slate-500 text-center py-8">兩份名單都選好後，這裡會列出差異。</p>
                 ) : (
                     <React.Fragment>
+                        <form onSubmit={addStudent} className="flex flex-wrap items-center gap-2 bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm">
+                            <span className="font-bold text-slate-200">新增學生</span>
+                            {[["id", "w-28", "學號"], ["name", "w-32", "姓名"], ["en", "w-32", "英文名"]].map(([f, w, label]) => (
+                                <input key={f} aria-label={`新增${label}`} placeholder={label} value={draft[f]} onChange={(e) => setDraft({ ...draft, [f]: e.target.value })}
+                                    className={`${w} bg-slate-900 border border-slate-600 rounded px-2 py-1`} />
+                            ))}
+                            <button type="submit" className="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold rounded px-3 py-1">新增</button>
+                            {addError && <span className="text-rose-300">{addError}</span>}
+                        </form>
                         <div className="flex flex-wrap items-center gap-2">
                             {chip("problem", `有問題 ${results.length - count("一致")}`)}
                             {ROSTER_TYPES.filter(t => count(t)).map(t => chip(t, `${t} ${count(t)}`))}
@@ -964,7 +994,7 @@ function RosterTab() {
                                 <option value="desc">姓名筆畫：多 → 少</option>
                                 <option value="asc">姓名筆畫：少 → 多</option>
                             </select>
-                            <button type="button" onClick={exportResult} disabled={!shown.length} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded px-3 py-1 text-sm disabled:opacity-40">匯出 Excel</button>
+                            <button type="button" onClick={exportResult} disabled={!shown.length && !added.length} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded px-3 py-1 text-sm disabled:opacity-40">匯出 Excel</button>
                         </div>
                         <div className="overflow-x-auto custom-scrollbar bg-slate-800 border border-slate-700 rounded-xl">
                             <table className="w-full text-sm text-left">
@@ -972,6 +1002,19 @@ function RosterTab() {
                                     <tr><th className="p-3">結果</th><th className="p-3">實際名單</th><th className="p-3">資料庫</th><th className="p-3">修正後（可直接改）</th><th className="p-3">已確認</th></tr>
                                 </thead>
                                 <tbody>
+                                    {added.map(v => (
+                                        <tr key={v.key} className="border-b border-slate-700/60 bg-amber-500/10">
+                                            <td className="p-3 text-amber-300">手動新增</td>
+                                            <td className="p-3 text-slate-500">—</td>
+                                            <td className="p-3 text-slate-500">—</td>
+                                            <td className="p-3">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span>{v.id}</span>{v.id && <CopyButton text={v.id} what="學號" />}<span>{v.name}</span><span className="text-slate-400">{v.en}</span>
+                                                </div>
+                                            </td>
+                                            <td className="p-3"><ConfirmButton label="刪除" title="刪除這位新增的學生" onConfirm={() => setAdded(prev => prev.filter(x => x.key !== v.key))} /></td>
+                                        </tr>
+                                    ))}
                                     {shown.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="5">沒有需要處理的項目 ✔</td></tr>}
                                     {shown.map((r) => (
                                         <tr key={`${r.type}-${r.a ? r.a.row : ""}-${r.d ? r.d.row : ""}-${r.note}`} className="border-b border-slate-700/60">
