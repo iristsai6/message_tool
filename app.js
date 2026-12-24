@@ -845,6 +845,32 @@ function RosterPicker({ label, hint, onLoad }) {
     );
 }
 
+// 學號旁的複製鈕：有些預覽環境擋住 clipboard API，改用舊方法備援
+function CopyIdButton({ id }) {
+    const [state, setState] = useState("");
+    useEffect(() => { setState(""); }, [id]);
+    const copy = async () => {
+        let ok = true;
+        try { await navigator.clipboard.writeText(id); }
+        catch (err) {
+            const box = document.createElement('textarea');
+            box.value = id;
+            document.body.appendChild(box);
+            box.select();
+            ok = document.execCommand('copy');
+            box.remove();
+        }
+        setState(ok ? "已複製 ✔" : "複製失敗");
+        setTimeout(() => setState(""), 1500);
+    };
+    return (
+        <button type="button" onClick={copy} disabled={!id} aria-label={`複製學號 ${id}`}
+            className="text-xs rounded border border-slate-600 px-2 py-1 text-sky-300 hover:bg-slate-700 whitespace-nowrap disabled:opacity-40">
+            {state || "複製"}
+        </button>
+    );
+}
+
 // 依姓名（第一個字起）的筆畫排序
 const STROKE_ORDER = new Intl.Collator('zh-Hant-TW-u-co-stroke');
 
@@ -906,7 +932,7 @@ function RosterTab() {
         window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(corrected), "修正後名單");
         window.XLSX.writeFile(wb, "名單對照結果.xlsx");
     };
-    const person = (r) => r ? <span>{r.id ? `${r.id}　` : ""}{r.name}　<span className="text-slate-400">{r.en}　{r.cls}</span>{Object.keys(r.scores).map(m => <span key={m} className="block text-xs text-slate-400">{m}月小說：{r.scores[m] || "未填"}</span>)}</span> : <span className="text-slate-500">—</span>;
+    const person = (r) => r ? <span>{r.id && <React.Fragment>{r.id} <CopyIdButton id={r.id} />　</React.Fragment>}{r.name}　<span className="text-slate-400">{r.en}　{r.cls}</span>{Object.keys(r.scores).map(m => <span key={m} className="block text-xs text-slate-400">{m}月小說：{r.scores[m] || "未填"}</span>)}</span> : <span className="text-slate-500">—</span>;
     const chip = (key, label) => (
         <button key={key} type="button" onClick={() => setFilter(key)}
             className={`rounded-full px-3 py-1 text-xs border ${filter === key ? "bg-amber-500 text-slate-900 border-amber-500 font-bold" : "bg-slate-800 text-slate-300 border-slate-600"}`}>
@@ -951,8 +977,11 @@ function RosterTab() {
                                             <td className="p-3">
                                                 <div className="flex flex-wrap items-center gap-1">
                                                     {[["id", "w-20", "學號"], ["name", "w-24", "姓名"], ["en", "w-24", "英文名"]].map(([f, w, label]) => (
-                                                        <input key={f} aria-label={`修正後${label}`} value={fixed(r)[f]} onChange={(e) => setFix(r, { [f]: e.target.value })}
-                                                            className={`${w} bg-slate-900 border border-slate-600 rounded px-2 py-1`} />
+                                                        <React.Fragment key={f}>
+                                                            <input aria-label={`修正後${label}`} value={fixed(r)[f]} onChange={(e) => setFix(r, { [f]: e.target.value })}
+                                                                className={`${w} bg-slate-900 border border-slate-600 rounded px-2 py-1`} />
+                                                            {f === "id" && <CopyIdButton id={fixed(r).id} />}
+                                                        </React.Fragment>
                                                     ))}
                                                     {months.map(m => (
                                                         <label key={m} className="text-xs text-slate-400 flex items-center gap-1">{m}月
