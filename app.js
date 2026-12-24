@@ -882,6 +882,15 @@ function CopyButton({ text, what, label = "複製" }) {
     );
 }
 
+// Enter 往下一列同一欄，Shift+Enter 往上（中文選字中的 Enter 不算）
+const moveDownOnEnter = (e) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    const cells = [...e.target.closest('tbody').querySelectorAll(`input[data-col="${e.target.dataset.col}"]`)];
+    const next = cells[cells.indexOf(e.target) + (e.shiftKey ? -1 : 1)];
+    if (next) { next.focus(); next.select(); }
+};
+
 // 依姓名（第一個字起）的筆畫排序
 const STROKE_ORDER = new Intl.Collator('zh-Hant-TW-u-co-stroke');
 
@@ -1129,14 +1138,14 @@ function RosterTab() {
                                                 <div className="flex flex-wrap items-center gap-1">
                                                     {[["id", "w-20", "學號"], ["name", "w-24", "姓名"], ["en", "w-24", "英文名"]].map(([f, w, label]) => (
                                                         <React.Fragment key={f}>
-                                                            <input aria-label={`修正後${label}`} value={fixed(r)[f]} onChange={(e) => setFix(r, { [f]: e.target.value })}
+                                                            <input data-col={f} onKeyDown={moveDownOnEnter} aria-label={`修正後${label}`} value={fixed(r)[f]} onChange={(e) => setFix(r, { [f]: e.target.value })}
                                                                 className={`${w} bg-slate-900 border border-slate-600 rounded px-2 py-1`} />
                                                             {f === "id" && <CopyButton text={fixed(r).id} what="學號" />}
                                                         </React.Fragment>
                                                     ))}
                                                     {months.map(m => (
                                                         <label key={m} className="text-xs text-slate-400 flex items-center gap-1">{m}月
-                                                            <input aria-label={`修正後${m}月小說分數`} value={scoreOf(fixed(r), m)} onChange={(e) => setFix(r, { scores: { ...fixed(r).scores, [m]: e.target.value } })}
+                                                            <input data-col={`score-${m}`} onKeyDown={moveDownOnEnter} aria-label={`修正後${m}月小說分數`} value={scoreOf(fixed(r), m)} onChange={(e) => setFix(r, { scores: { ...fixed(r).scores, [m]: e.target.value } })}
                                                                 className="w-14 bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm text-slate-100" />
                                                         </label>
                                                     ))}
