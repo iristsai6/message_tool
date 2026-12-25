@@ -2390,27 +2390,22 @@ function App() {
 
                         {bookColumnWarning && <p className="text-xs text-rose-400 leading-relaxed"><AlertIcon size={13} className="inline mr-1 align-[-2px]" />{bookColumnWarning}</p>}
                         <div className={showParams || showTour ? "flex flex-col gap-3.5" : "hidden"}>
-                        <p className="text-xs text-slate-400">點班級＝今天帶的班，下面的小考／小說標準會自動帶入。</p>
-                        {/* 依等級排列：每一列是一個等級的標準和它的班級 */}
+                        <p className="text-xs text-slate-400">點一列，下面的小考／小說標準會自動帶入。</p>
+                        {/* 每一列是一個等級：小考、小說標準和時事備註 */}
                         <div className="flex flex-col gap-1 bg-slate-900/60 p-2 rounded-lg border border-slate-700/80">
                             {groupKeys.map(key => {
                                 const val = standards[key];
                                 const extra = ((val.groupName || "").match(/（(.+)）/) || [])[1];
-                                const members = membersOf(key);
                                 return (
-                                    <div key={key} className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                                        <strong className="text-amber-400 w-12 shrink-0">{key}</strong>
-                                        <span className="text-slate-400 shrink-0">({val.test}/{val.book}){extra && `・${extra}`}</span>
-                                        {byBranch(members, classEdits).map(([c, b], i, all) => <React.Fragment key={c}>{b && b !== builtinBranch(0, classEdits) && b !== all[i - 1]?.[1] && <span className="w-full text-amber-300 font-bold">{b}：</span>}<button type="button" aria-pressed={todayClass === c} onClick={() => { setTodayClass(c); setLeaveClass(c); }} className={`border px-1.5 py-0.5 rounded-md hover:border-amber-400 ${todayClass === c ? "ring-2 ring-amber-400 " : ""}${ownStandard(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownStandard(c) && `（${ownStandard(c).test}/${ownStandard(c).book}）`}</button></React.Fragment>)}
-                                    </div>
+                                    <button type="button" key={key} aria-pressed={todayClass === key} onClick={() => { setTodayClass(key); setDefaultTest(String(val.test)); setDefaultBook(String(val.book)); }}
+                                        className={`flex items-center gap-2 text-left text-xs rounded-md px-1.5 py-1 border ${todayClass === key ? "border-amber-400 bg-amber-500/15" : "border-transparent hover:border-slate-600"}`}>
+                                        <strong className="text-amber-400 w-14 shrink-0">{key}</strong>
+                                        <span className="text-slate-200 w-16 shrink-0">小考 {val.test}</span>
+                                        <span className="text-slate-200 w-16 shrink-0">小說 {val.book}</span>
+                                        <span className="text-slate-400">{extra}</span>
+                                    </button>
                                 );
                             })}
-                            <button 
-                                onClick={() => setShowSettings(true)}
-                                className="text-[11px] text-amber-400 hover:underline px-1.5 py-0.5 font-semibold self-start"
-                            >
-                                + 新增群組
-                            </button>
                         </div>
                         
                         <div className="flex items-center justify-between gap-2">
