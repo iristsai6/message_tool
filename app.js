@@ -3327,6 +3327,11 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
         const source = card && (ownGroup(name) || card);
         if (source) { setNewTestScore(String(source.test)); setNewBookScore(String(source.book)); }
     };
+    // 選了等級或代碼看得出等級，就自動捲到那張卡片；看不出來就不動
+    const targetLevel = target ? target.className : "";
+    useEffect(() => {
+        if (targetLevel) document.getElementById(`level-card-${targetLevel}`)?.scrollIntoView({ block: "center" });
+    }, [targetLevel]);
     const handleRowName = (value) => {
         setNewClassName(value);
         fillScores(fullName(pickedLevel, value));
@@ -3455,7 +3460,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                         </div>
 
                         {/* 新增群組列 */}
-                        <div className="bg-slate-900/90 border border-amber-500/30 rounded-xl p-3 flex flex-col sm:flex-row gap-2 items-end">
+                        <div className="sticky -top-6 z-10 bg-slate-900 border border-amber-500/30 rounded-xl p-3 grid grid-cols-2 sm:flex sm:flex-row gap-2 items-end">
                             <div className="w-full sm:w-auto">
                                 <label className="block text-[11px] text-amber-400 font-semibold mb-1">等級</label>
                                 <select aria-label="選擇等級" value={target ? target.className : ""} onChange={(e) => handlePickLevel(e.target.value)}
@@ -3507,7 +3512,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                         {/* 已建立的群組卡片清單 */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-1">
                             {groupList.filter(g => isLevelKey(g.className) || !levelCard(g.className)).map((grp) => (
-                                <div key={grp.id} className="bg-slate-900/60 border border-slate-700 rounded-xl p-3 flex flex-col gap-2 hover:border-slate-500 transition-colors">
+                                <div key={grp.id} id={`level-card-${grp.className}`} className={`bg-slate-900/60 border rounded-xl p-3 flex flex-col gap-2 transition-colors ${grp.className === targetLevel ? "border-amber-400 ring-2 ring-amber-400" : "border-slate-700 hover:border-slate-500"}`}>
                                     <div className="flex items-center justify-between gap-2">
                                         <div className="flex items-center gap-2 flex-1 min-w-0">
                                             <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40 font-bold text-xs shrink-0">
