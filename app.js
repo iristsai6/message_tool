@@ -1982,7 +1982,7 @@ function App() {
 
     // 分校篩選：清單來自群組管理裡填過的分校名稱
     const [branchFilter, setBranchFilter] = useState("");
-    const branchList = [...new Set([...BRANCHES, ...Object.values(classEdits.branches || {})])].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+    const branchList = [...new Set([...BRANCHES, ...(classEdits.branchNames || []), ...Object.values(classEdits.branches || {})])].sort((a, b) => a.localeCompare(b, "zh-Hant"));
     const activeBranch = branchList.includes(branchFilter) ? branchFilter : "";
     const inBranch = (cls) => !activeBranch || branchOf(cls, classEdits.branches) === activeBranch;
     const branchResults = results.filter(r => inBranch(r.studentClass));
@@ -3343,7 +3343,20 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
     const [pickedLevel, setPickedLevel] = useState("");
     // 分校：有填才記到班級上，可連續新增同一分校
     const [branch, setBranch] = useState("");
-    const branchNames = [...new Set([...BRANCHES, ...Object.values(edits.branches || {})])];
+    const branchNames = [...new Set([...BRANCHES, ...(edits.branchNames || []), ...Object.values(edits.branches || {})])];
+    const [branchDraft, setBranchDraft] = useState("");
+    const addBranch = () => {
+        const name = branchDraft.trim();
+        if (!name) return;
+        setEdits(prev => ({ ...prev, branchNames: [...new Set([...(prev.branchNames || []), name])] }));
+        setBranch(name);
+        setBranchDraft("");
+    };
+    // 只有自己加的分校能刪；刪掉後那些班級回到自動判斷
+    const removeBranch = (name) => {
+        setEdits(prev => ({ ...prev, branchNames: (prev.branchNames || []).filter(n => n !== name), branches: Object.fromEntries(Object.entries(prev.branches || {}).filter(([, b]) => b !== name)) }));
+        if (branch === name) setBranch("");
+    };
     const withBranch = (prev, name) => branch.trim() ? { ...prev.branches, [classKey(name)]: branch.trim() } : prev.branches;
     const rowName = newClassName.trim();
     const targetFor = (name, level) => /\d{3}/.test(name) ? levelCard(name) : (groupList.find(g => g.className === level) || levelCard(name));
@@ -3476,6 +3489,20 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                 </div>
                 
                 <div className="p-6 flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-6 max-h-[68vh]">
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <strong className="text-amber-400">分校</strong>
+                        <select aria-label="分校" value={branch} onChange={(e) => setBranch(e.target.value)}
+                            className="bg-slate-900 border border-amber-500/40 rounded-lg px-2 py-1.5 text-white outline-none focus:border-amber-500">
+                            <option value="">全部分校</option>
+                            {branchNames.map(n => <option key={n} value={n}>{n}</option>)}
+                        </select>
+                        {branch && !BRANCHES.includes(branch) && <button type="button" onClick={() => removeBranch(branch)} aria-label={`刪除分校 ${branch}`} className="text-slate-400 hover:text-rose-300"><TrashIcon size={15} /></button>}
+                        <input value={branchDraft} placeholder="新分校名稱" aria-label="新分校名稱" onChange={(e) => setBranchDraft(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addBranch(); } }}
+                            className="w-28 bg-slate-900 border border-slate-600 rounded-lg px-2 py-1.5 text-white" />
+                        <button type="button" onClick={addBranch} className="text-amber-400 font-bold">＋新增分校</button>
+                    </div>
+
                     {/* 📊 班級群組與獨立標準設定區 */}
                     <div className="flex flex-col gap-3">
                         <div className="flex items-center justify-between">
@@ -3505,12 +3532,6 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                     onChange={(e) => handleRowName(e.target.value)}
                                 />
                             </div>
-                            <div className="w-full sm:w-28">
-                                <label className="block text-[11px] text-amber-400 font-semibold mb-1">分校</label>
-                                <input type="text" list="branch-list" placeholder="自動判斷" aria-label="分校" value={branch} onChange={(e) => setBranch(e.target.value)}
-                                    className="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-amber-500" />
-                                <datalist id="branch-list">{branchNames.map(n => <option key={n} value={n} />)}</datalist>
-                            </div>
                             <div className="w-full sm:w-1/6">
                                 <label className="block text-[11px] text-slate-400 mb-1">小考標準</label>
                                 <input 
@@ -3538,7 +3559,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                             </button>
                         </div>
 
-                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：班級打什麼就顯示什麼，這裡改的分數只影響那一個班。分校有填的話，新增的班級會排在那個分校底下。按「儲存設定」才生效。</p>}
+                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：班級打什麼就顯示什麼，這裡改的分數只影響那一個班。按「儲存設定」才生效。</p>}
                         <p className="text-xs text-slate-400"><span className="inline-block w-3 h-3 rounded-sm bg-fuchsia-600 align-[-1px] mr-1"></span>紫紅底色：標準和等級預設不同的班級（括號是小考／小說）。</p>
 
                         {/* 已建立的群組卡片清單 */}
@@ -3570,9 +3591,8 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                     {isLevelKey(grp.className) && (
                                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                                             <span className="text-slate-400">班級:</span>
-                                            {byBranch(membersOf(grp.className), edits.branches).map(([c, b], i, all) => (
+                                            {membersOf(grp.className).filter(c => !branch || branchOf(c, edits.branches) === branch).map(c => (
                                                 <React.Fragment key={c}>
-                                                {b && b !== BRANCHES[0] && b !== all[i - 1]?.[1] && <span className="w-full text-amber-300 font-bold">{b}：</span>}
                                                 <span key={c} className={`border pl-1.5 py-0.5 rounded-md flex items-center ${ownGroup(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownGroup(c) && `（${ownGroup(c).test}/${ownGroup(c).book}）`}
                                                     <button type="button" onClick={() => removeClass(c)} aria-label={`刪除班級 ${c}`} className={`px-1.5 hover:text-rose-200 ${ownGroup(c) ? "text-white" : "text-slate-500"}`}>×</button>
                                                 </span>
