@@ -29,6 +29,7 @@ function App() {
     const [showHelpModal, setShowHelpModal] = useState(false);
     const [showTour, setShowTour] = useState(false);
     const [showParams, setShowParams] = useState(false); // 參數面板預設收合
+    const [showLevels, setShowLevels] = useState(false); // 等級清單也預設收合
 
     // --- v2.0.0 新增：縮網址小工具狀態 ---
     const [longUrl, setLongUrl] = useState("");
@@ -785,6 +786,12 @@ function App() {
 
                         {bookColumnWarning && <p className="text-xs text-rose-400 leading-relaxed"><AlertIcon size={13} className="inline mr-1 align-[-2px]" />{bookColumnWarning}</p>}
                         <div className={showParams || showTour ? "flex flex-col gap-3.5" : "hidden"}>
+                        <button type="button" onClick={() => setShowLevels(!showLevels)} aria-expanded={showLevels || showTour}
+                            className="flex items-center gap-1.5 text-sm text-slate-300 hover:text-amber-300 text-left">
+                            <span aria-hidden="true">{showLevels || showTour ? "▾" : "▸"}</span>各等級小考／小說標準
+                            {todayClass && !showLevels && <span className="text-amber-400 font-semibold">（已選 {todayClass}）</span>}
+                        </button>
+                        <div className={showLevels || showTour ? "flex flex-col gap-2" : "hidden"}>
                         <p className="text-xs text-slate-400">點一列，下面的小考／小說標準會自動帶入。</p>
                         {/* 每一列是一個等級：小考、小說標準和時事備註 */}
                         <div className="flex flex-col gap-1 bg-slate-900/60 p-2 rounded-lg border border-slate-700/80">
@@ -801,6 +808,7 @@ function App() {
                                     </button>
                                 );
                             })}
+                        </div>
                         </div>
                         
                         <div className="flex items-center justify-between gap-2">
