@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.0.5";
+const APP_VERSION = "v3.0.6";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -137,7 +137,8 @@ function ScheduleChart({ plan, rows, classOptions, onChange, onRename }) {
     const maxSteps = Math.max(1, ...Object.values(GROUPS).map(g => g.steps.length));
     const [newName, setNewName] = useState("");
     const [picked, setPicked] = useState([]);
-    const [newDemo, setNewDemo] = useState("");
+    const todayText = new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD，本地日期
+    const [newDemo, setNewDemo] = useState(todayText); // 預設今天，少點一次
     const [newGroup, setNewGroup] = useState("low");
     const now = new Date();
     const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000;
@@ -166,7 +167,6 @@ function ScheduleChart({ plan, rows, classOptions, onChange, onRename }) {
         onChange(list => [...list, ...added.filter(row => !list.some(r => r.name === row.name))]);
         setPicked([]);
         setNewName("");
-        setNewDemo("");
     };
     const lines = (end) => (
         <React.Fragment>
@@ -244,9 +244,11 @@ function ScheduleChart({ plan, rows, classOptions, onChange, onRename }) {
                 )}
                 <div className="flex flex-wrap items-center gap-2">
                     <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="手動輸入班級" className="bg-slate-900 border border-slate-600 rounded px-2 py-1 w-32" />
-                    <select value={newGroup} onChange={(e) => setNewGroup(e.target.value)} className="bg-slate-900 border border-slate-600 rounded px-2 py-1">
-                        {Object.entries(GROUPS).map(([key, g]) => <option key={key} value={key}>{g.title}</option>)}
-                    </select>
+                    {Object.keys(GROUPS).length > 1 && (
+                        <select value={newGroup} onChange={(e) => setNewGroup(e.target.value)} className="bg-slate-900 border border-slate-600 rounded px-2 py-1">
+                            {Object.entries(GROUPS).map(([key, g]) => <option key={key} value={key}>{g.title}</option>)}
+                        </select>
+                    )}
                     <label className="flex items-center gap-1.5">第一週日期
                         <input type="date" value={newDemo} onChange={(e) => setNewDemo(e.target.value)} className="bg-slate-900 border border-slate-600 rounded px-2 py-1" />
                     </label>
@@ -584,7 +586,7 @@ function NewScheduleForm({ onAdd }) {
     };
     return (
         <form onSubmit={submit} className="flex flex-wrap items-center gap-2 text-sm">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="新排程名稱，例如：寒假閱讀營"
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="新排程名稱，例如：寒假閱讀營"
                 className="flex-1 min-w-[12rem] max-w-xs bg-slate-900 border border-slate-600 rounded px-2 py-1" />
             <button type="submit" className="bg-amber-500 text-slate-900 font-bold rounded px-3 py-1">建立排程</button>
         </form>
@@ -2448,43 +2450,48 @@ function HelpModal({ onClose }) {
             a: "可以。按任一排程下方的「新增排程」，每個排程有自己的班級、分組和每週內容。點標題可收合；結束的按「封存排程」，資料會保留，可在頁面下方查看或取消封存。"
         },
         {
+            cat: "班級進度",
+            q: "Q12：要怎麼一次加很多班？",
+            a: "在排程下方的「新增班級」把要加的班打勾（或按「全選」），按「加入排程」就好。第一週日期預設今天；清單裡沒有的班級，用「手動輸入班級」。"
+        },
+        {
             cat: "名單對照",
-            q: "Q12：名單對照要怎麼放資料？",
+            q: "Q13：名單對照要怎麼放資料？",
             a: "① 實際學生名單：從試算表複製後直接貼上，或選檔案，沒有學號也可以。② 資料庫名單：上傳下載的 CSV 或 Excel。兩份都有同一個月份的 BookScore(月份) 欄，才會比對小說分數。"
         },
         {
             cat: "名單對照",
-            q: "Q13：實際名單的姓名是「王O明」，可以比對嗎？",
+            q: "Q14：實際名單的姓名是「王O明」，可以比對嗎？",
             a: "可以。O、○ 會當成任意一個字，沒有學號時用姓名加英文名配對。同班有相似姓名時，請確認英文名是否正確。"
         },
         {
             cat: "名單對照",
-            q: "Q14：「資料庫沒有」的學生要怎麼處理？",
+            q: "Q15：「資料庫沒有」的學生要怎麼處理？",
             a: "用旁邊的「複製姓」或「複製英文名」到「學員明細」查學號，查到後填進「修正後」欄。名單上完全沒有的學生，可以用上方的「新增學生」加入。"
         },
         {
             cat: "名單對照",
-            q: "Q15：名單對照怎麼快速修改資料？",
+            q: "Q16：名單對照怎麼快速修改資料？",
             a: "在「修正後」欄：按 Enter 往下一列，Shift＋Enter 往上一列，Tab 往右一格。"
         },
         {
             cat: "名單對照",
-            q: "Q16：重新整理網頁後，名單對照的資料不見了？",
+            q: "Q17：重新整理網頁後，名單對照的資料不見了？",
             a: "目前比對中的名單不會自動保留。離開前請按「儲存紀錄」（匯出時也會自動留一筆），之後在下方歷史紀錄按「載回修改」。"
         },
         {
             cat: "名單對照",
-            q: "Q17：名單對照匯出的 Excel 為什麼姓名是「王O明」？",
+            q: "Q18：名單對照匯出的 Excel 為什麼姓名是「王O明」？",
             a: "為了保護學生個資，匯出檔和歷史紀錄中的姓名都會去識別化；學號保留完整，可以用學號對回資料庫。"
         },
         {
             cat: "共用問題",
-            q: "Q18：換一台電腦或改用其他瀏覽器開啟，自訂模板與歷史紀錄不見了？",
+            q: "Q19：換一台電腦或改用其他瀏覽器開啟，自訂模板與歷史紀錄不見了？",
             a: "網頁版的自訂模板、班級門檻、署名與歷史紀錄都存在「目前這個瀏覽器的本機空間（LocalStorage）」中。只有「班級進度」在開啟跨電腦同步後會上傳（排程與資料發放狀態，不含學生個資），其他資料不會同步。請固定使用同一台電腦與瀏覽器操作，並避免在無痕模式使用或手動清除瀏覽器網站資料。"
         },
         {
             cat: "共用問題",
-            q: "Q19：上傳 Excel 時跳出「Excel 處理模組載入失敗」或縮網址功能無反應？",
+            q: "Q20：上傳 Excel 時跳出「Excel 處理模組載入失敗」或縮網址功能無反應？",
             a: "網頁版需透過網路載入 Excel 解析套件（SheetJS）與連線至縮網址服務。請確認網路連線正常，並按 Ctrl + F5（Mac 為 Cmd + Shift + R）強制重新整理網頁；若學校或公司防火牆阻擋外部 CDN，建議切換至手機熱點測試。"
         }
     ];
@@ -2545,7 +2552,7 @@ function HelpModal({ onClose }) {
                         <h3 className="font-bold text-amber-400 text-sm flex items-center gap-1.5"><CompassIcon size={14} />操作說明：三個分頁怎麼用</h3>
                         {[
                             ["訊息發送", ["按「輸出Excel 範本」，照欄位填好成績後上傳。", "選月份、訊息內容和篩選條件，必要時填署名。", "在右邊按「複製訊息」逐一傳給家長，傳過的會標記「已傳送」。"]],
-                            ["班級進度", ["每完成一週就點色塊打勾；可新增班級、修改排程內容。", "按「新增排程」可另外開一套；點排程標題可收合，結束的按「封存排程」。", "「資料發放與回收」記錄各班回條、傳單的狀態。", "要跨電腦看同一份進度時，再開啟同步。"]],
+                            ["班級進度", ["每完成一週就點色塊打勾；打勾就能一次新增多班，也可修改排程內容。", "按「新增排程」可另外開一套；點排程標題可收合，結束的按「封存排程」。", "「資料發放與回收」記錄各班回條、傳單的狀態。", "要跨電腦看同一份進度時，再開啟同步。"]],
                             ["名單對照", ["放入實際名單和資料庫名單。", "先看「有問題」的學生，查學號、在「修正後」欄修改或新增學生。", "按「匯出 Excel」，要回頭修改就用下方歷史紀錄的「載回修改」。"]]
                         ].map(([tab, steps]) => (
                             <div key={tab}>
@@ -2649,7 +2656,7 @@ const PROGRESS_TOUR_STEPS = [
     },
     {
         targetId: "tour-step-add-class", icon: <PlusIcon size={22} className="text-amber-400" />, title: "第三步：新增班級",
-        desc: "勾選班級（可一次多個），或手動輸入新班級；選分組、填第一週日期，再按「加入排程」。",
+        desc: "勾選班級（可一次多個），或手動輸入新班級；再按「加入排程」。第一週日期預設今天，需要時才改。",
         tip: "新班級也會自動出現在下面的資料發放表。"
     },
     {
