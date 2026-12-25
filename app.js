@@ -2349,7 +2349,7 @@ function App() {
                                     <div key={key} className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                         <strong className="text-amber-400 w-12 shrink-0">{key}</strong>
                                         <span className="text-slate-400 shrink-0">({val.test}/{val.book}){extra && `・${extra}`}</span>
-                                        {members.map(c => <span key={c} className="bg-slate-800 border border-slate-600 text-slate-200 px-1.5 py-0.5 rounded-md">{c}{ownStandard(c) && <span className="text-amber-300">（{ownStandard(c).test}/{ownStandard(c).book}）</span>}</span>)}
+                                        {members.map(c => <span key={c} className={`border px-1.5 py-0.5 rounded-md ${ownStandard(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownStandard(c) && `（${ownStandard(c).test}/${ownStandard(c).book}）`}</span>)}
                                     </div>
                                 );
                             })}
@@ -3496,6 +3496,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                         </div>
 
                         {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：打班級代碼時，改的分數只影響那一個班；只打 {target.className} 才會改整個等級。按「儲存設定」才生效。</p>}
+                        <p className="text-xs text-slate-400"><span className="inline-block w-3 h-3 rounded-sm bg-fuchsia-600 align-[-1px] mr-1"></span>紫紅底色：標準和等級預設不同的班級（括號是小考／小說）。</p>
 
                         {/* 已建立的群組卡片清單 */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-1">
@@ -3527,8 +3528,8 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                                             <span className="text-slate-400">班級:</span>
                                             {membersOf(grp.className).map(c => (
-                                                <span key={c} className="bg-slate-800 border border-slate-600 text-slate-200 pl-1.5 py-0.5 rounded-md flex items-center">{c}{ownGroup(c) && <span className="text-amber-300">（{ownGroup(c).test}/{ownGroup(c).book}）</span>}
-                                                    <button type="button" onClick={() => removeClass(c)} aria-label={`刪除班級 ${c}`} className="px-1.5 text-slate-500 hover:text-rose-400">×</button>
+                                                <span key={c} className={`border pl-1.5 py-0.5 rounded-md flex items-center ${ownGroup(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownGroup(c) && `（${ownGroup(c).test}/${ownGroup(c).book}）`}
+                                                    <button type="button" onClick={() => removeClass(c)} aria-label={`刪除班級 ${c}`} className={`px-1.5 hover:text-rose-200 ${ownGroup(c) ? "text-white" : "text-slate-500"}`}>×</button>
                                                 </span>
                                             ))}
                                             <input value={classDraft[grp.className] || ""} placeholder={`如 ${grp.className} SA`} aria-label={`新增${grp.className}班級`}
