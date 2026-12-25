@@ -59,6 +59,11 @@ const CLASS_EDITS_KEY = 'app_class_edits';
 const applyClassEdits = (list, edits) => [...new Map([...list, ...edits.added].map(c => [classKey(c), c])).values()]
     .filter(c => !edits.removed.includes(classKey(c)))
     .sort((a, b) => levelOf(a) - levelOf(b));
+// 依分校排序（沒填分校的排前面），換分校時要加小標
+// 名稱帶等級數字的（100 SA、150 TH、250 F）是光華分校；像 SU1D 這種是自由分校；手動填的分校優先
+const BRANCHES = ["光華分校", "自由分校"];
+const branchOf = (c, branches) => branches?.[classKey(c)] || BRANCHES[levelOf(c) === 999 ? 1 : 0];
+const byBranch = (list, branches) => list.map(c => [c, branchOf(c, branches)]).sort((a, b) => a[1].localeCompare(b[1], "zh-Hant"));
 const findStandard = (standards, className, levels) => {
     const cls = classKey(className);
     const level = (cls.match(/\d{3}/) || [])[0] || levels?.[cls];
@@ -1634,6 +1639,7 @@ function App() {
     const [filterTest, setFilterTest] = useState(false);
     const [filterBook, setFilterBook] = useState(false);
     const [selectedClassFilter, setSelectedClassFilter] = useState("ALL");
+    const [classEdits, setClassEdits] = useState(() => { try { return JSON.parse(localStorage.getItem(CLASS_EDITS_KEY)) || { added: [], removed: [] }; } catch (e) { return { added: [], removed: [] }; } });
     
     const [excelData, setExcelData] = useState([]);
     // 署名：每則訊息最後附上「by 姓名」，只存在這台電腦
@@ -1974,16 +1980,23 @@ function App() {
             (found.length ? `檔案裡有：${found.join('、')}，請確認上方月份。` : '請確認 Excel 第一列的欄名。');
     }, [excelData, month]);
 
+    // 分校篩選：清單來自群組管理裡填過的分校名稱
+    const [branchFilter, setBranchFilter] = useState("");
+    const branchList = [...new Set([...BRANCHES, ...Object.values(classEdits.branches || {})])].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+    const activeBranch = branchList.includes(branchFilter) ? branchFilter : "";
+    const inBranch = (cls) => !activeBranch || branchOf(cls, classEdits.branches) === activeBranch;
+    const branchResults = results.filter(r => inBranch(r.studentClass));
+
     // 依班級群組區分顯示的篩選清單
     const availableClassGroups = useMemo(() => {
         const set = new Set([...Object.keys(standards).filter(k => !isLevelKey(k)), ...results.map(r => r.studentClass)]);
-        return Array.from(set).filter(Boolean);
-    }, [standards, results]);
+        return Array.from(set).filter(c => c && inBranch(c));
+    }, [standards, results, classEdits, activeBranch]);
 
     const displayedResults = useMemo(() => {
-        if (selectedClassFilter === "ALL") return results;
-        return results.filter(r => r.studentClass.toLowerCase() === selectedClassFilter.toLowerCase());
-    }, [results, selectedClassFilter]);
+        if (selectedClassFilter === "ALL") return branchResults;
+        return branchResults.filter(r => r.studentClass.toLowerCase() === selectedClassFilter.toLowerCase());
+    }, [results, selectedClassFilter, classEdits, activeBranch]);
 
     const executeCopy = async (text) => {
         try {
@@ -2068,14 +2081,13 @@ function App() {
     // 請假通知：模板裡有 {補課連結} 就顯示側欄設定，不需要上傳 Excel
     const isLeaveTemplate = templateText.includes("{補課連結}");
     // 班級清單（排程＋自己新增的群組），依等級由低到高排；「150 TH」和「150TH」視為同一班
-    const [classEdits, setClassEdits] = useState(() => { try { return JSON.parse(localStorage.getItem(CLASS_EDITS_KEY)) || { added: [], removed: [] }; } catch (e) { return { added: [], removed: [] }; } });
     const baseClasses = [
         ...Object.keys(standards).filter(k => !isLevelKey(k)),
         ...readJson(SCHEDULE_KEY, DEFAULT_SCHEDULE).map(r => r.name),
         ...readJson(EXTRA_KEY, []).flatMap(a => (a.schedule || []).map(r => r.name))
     ];
     const allClasses = applyClassEdits(baseClasses, classEdits);
-    const leaveClasses = isLeaveTemplate ? allClasses : [];
+    const leaveClasses = isLeaveTemplate ? allClasses.filter(inBranch) : [];
     const groupKeys = Object.keys(standards).filter(k => isLevelKey(k) || !standards[String(levelIn(k, classEdits.levels))]).sort((a, b) => levelOf(a) - levelOf(b));
     const membersOf = (key) => isLevelKey(key) ? allClasses.filter(c => levelIn(c, classEdits.levels) === Number(key) && classKey(c) !== key) : [];
     // 有自己標準的班級，在所屬等級那一列標出分數
@@ -2223,7 +2235,16 @@ function App() {
             </header>
 
             {/* 分頁切換 */}
-            <nav className="flex gap-2 mb-4">
+            <nav className="flex flex-wrap items-center gap-2 mb-4">
+                {page === "messages" && (
+                    <select aria-label="選擇分校" value={activeBranch}
+                        onChange={(e) => { if (e.target.value === "__manage") { setShowSettings(true); return; } setBranchFilter(e.target.value); setSelectedClassFilter("ALL"); setLeaveClass(""); }}
+                        className="bg-slate-800 border border-amber-500/40 rounded-lg px-3 py-2 text-sm font-bold text-amber-400 outline-none focus:border-amber-500">
+                        <option value="">全部分校</option>
+                        {branchList.map(n => <option key={n} value={n}>{n}</option>)}
+                        <option value="__manage">＋ 新增分校…</option>
+                    </select>
+                )}
                 {[["messages", "訊息發送"], ["progress", "班級進度"], ["roster", "名單對照"]].map(([key, label]) => (
                     <button
                         key={key}
@@ -2351,7 +2372,7 @@ function App() {
                                     <div key={key} className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                         <strong className="text-amber-400 w-12 shrink-0">{key}</strong>
                                         <span className="text-slate-400 shrink-0">({val.test}/{val.book}){extra && `・${extra}`}</span>
-                                        {members.map(c => <span key={c} className={`border px-1.5 py-0.5 rounded-md ${ownStandard(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownStandard(c) && `（${ownStandard(c).test}/${ownStandard(c).book}）`}</span>)}
+                                        {byBranch(members, classEdits.branches).map(([c, b], i, all) => <React.Fragment key={c}>{b && b !== all[i - 1]?.[1] && <span className="w-full text-amber-300 font-bold">{b}：</span>}<span className={`border px-1.5 py-0.5 rounded-md ${ownStandard(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownStandard(c) && `（${ownStandard(c).test}/${ownStandard(c).book}）`}</span></React.Fragment>)}
                                     </div>
                                 );
                             })}
@@ -2531,10 +2552,10 @@ function App() {
                                 : "bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700"
                             }`}
                         >
-                            全部班級 ({results.length})
+                            全部班級 ({branchResults.length})
                         </button>
                         {availableClassGroups.map(cls => {
-                            const count = results.filter(r => r.studentClass.toLowerCase() === cls.toLowerCase()).length;
+                            const count = branchResults.filter(r => r.studentClass.toLowerCase() === cls.toLowerCase()).length;
                             const isActive = selectedClassFilter.toLowerCase() === cls.toLowerCase();
                             return (
                                 <button
@@ -3287,11 +3308,11 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
         let name = (classDraft[level] || "").trim().toUpperCase();
         if (!name) return;
         if (levelOf(name) !== 999 && levelOf(name) !== Number(level)) { alert(`「${name}」不是 ${level} 等級的班級`); return; }
-        setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)), levels: { ...prev.levels, [classKey(name)]: String(level) } }));
+        setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)), levels: { ...prev.levels, [classKey(name)]: String(level) }, branches: withBranch(prev, name) }));
         setClassDraft({ ...classDraft, [level]: "" });
     };
     const removeClass = (name) => {
-        setEdits(prev => ({ added: prev.added.filter(c => classKey(c) !== classKey(name)), removed: [...prev.removed, classKey(name)] }));
+        setEdits(prev => { const { [classKey(name)]: _, ...branches } = prev.branches || {}; return { ...prev, branches, added: prev.added.filter(c => classKey(c) !== classKey(name)), removed: [...prev.removed, classKey(name)] }; });
         setGroupList(prev => prev.filter(g => isLevelKey(g.className) || classKey(g.className) !== classKey(name)));
     };
     const [groupList, setGroupList] = useState(() => 
@@ -3320,6 +3341,10 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
     };
     // 下拉選單選等級；班級打什麼就顯示什麼，不會自動加數字
     const [pickedLevel, setPickedLevel] = useState("");
+    // 分校：有填才記到班級上，可連續新增同一分校
+    const [branch, setBranch] = useState("");
+    const branchNames = [...new Set([...BRANCHES, ...Object.values(edits.branches || {})])];
+    const withBranch = (prev, name) => branch.trim() ? { ...prev.branches, [classKey(name)]: branch.trim() } : prev.branches;
     const rowName = newClassName.trim();
     const targetFor = (name, level) => /\d{3}/.test(name) ? levelCard(name) : (groupList.find(g => g.className === level) || levelCard(name));
     const target = targetFor(rowName, pickedLevel);
@@ -3356,7 +3381,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
             const name = cls.replace(/^(\d{3})\s*/, "$1 ");
             const test = parseFloat(newTestScore) || 0, book = parseFloat(newBookScore) || 0;
             const differs = test !== Number(target.test) || book !== Number(target.book);
-            setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)), levels: { ...prev.levels, [classKey(name)]: target.className } }));
+            setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)), levels: { ...prev.levels, [classKey(name)]: target.className }, branches: withBranch(prev, name) }));
             setGroupList(prev => [
                 ...prev.filter(g => isLevelKey(g.className) || classKey(g.className) !== classKey(name)),
                 ...(differs ? [{ id: Date.now(), className: name, groupNote: `${name} 單獨標準`, test, book }] : [])
@@ -3461,7 +3486,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                         </div>
 
                         {/* 新增群組列 */}
-                        <div className="sticky -top-6 z-10 bg-slate-900 border border-amber-500/30 rounded-xl p-3 grid grid-cols-2 sm:flex sm:flex-row gap-2 items-end">
+                        <div className="sticky -top-6 z-10 bg-slate-900 border border-amber-500/30 rounded-xl p-3 grid grid-cols-2 sm:flex sm:flex-row sm:flex-wrap gap-2 items-end">
                             <div className="w-full sm:w-auto">
                                 <label className="block text-[11px] text-amber-400 font-semibold mb-1">等級</label>
                                 <select aria-label="選擇等級" value={target ? target.className : ""} onChange={(e) => handlePickLevel(e.target.value)}
@@ -3479,6 +3504,12 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                     value={newClassName}
                                     onChange={(e) => handleRowName(e.target.value)}
                                 />
+                            </div>
+                            <div className="w-full sm:w-28">
+                                <label className="block text-[11px] text-amber-400 font-semibold mb-1">分校</label>
+                                <input type="text" list="branch-list" placeholder="自動判斷" aria-label="分校" value={branch} onChange={(e) => setBranch(e.target.value)}
+                                    className="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-amber-500" />
+                                <datalist id="branch-list">{branchNames.map(n => <option key={n} value={n} />)}</datalist>
                             </div>
                             <div className="w-full sm:w-1/6">
                                 <label className="block text-[11px] text-slate-400 mb-1">小考標準</label>
@@ -3507,7 +3538,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                             </button>
                         </div>
 
-                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：班級打什麼就顯示什麼，這裡改的分數只影響那一個班。按「儲存設定」才生效。</p>}
+                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：班級打什麼就顯示什麼，這裡改的分數只影響那一個班。分校有填的話，新增的班級會排在那個分校底下。按「儲存設定」才生效。</p>}
                         <p className="text-xs text-slate-400"><span className="inline-block w-3 h-3 rounded-sm bg-fuchsia-600 align-[-1px] mr-1"></span>紫紅底色：標準和等級預設不同的班級（括號是小考／小說）。</p>
 
                         {/* 已建立的群組卡片清單 */}
@@ -3539,10 +3570,13 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                     {isLevelKey(grp.className) && (
                                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                                             <span className="text-slate-400">班級:</span>
-                                            {membersOf(grp.className).map(c => (
+                                            {byBranch(membersOf(grp.className), edits.branches).map(([c, b], i, all) => (
+                                                <React.Fragment key={c}>
+                                                {b && b !== all[i - 1]?.[1] && <span className="w-full text-amber-300 font-bold">{b}：</span>}
                                                 <span key={c} className={`border pl-1.5 py-0.5 rounded-md flex items-center ${ownGroup(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownGroup(c) && `（${ownGroup(c).test}/${ownGroup(c).book}）`}
                                                     <button type="button" onClick={() => removeClass(c)} aria-label={`刪除班級 ${c}`} className={`px-1.5 hover:text-rose-200 ${ownGroup(c) ? "text-white" : "text-slate-500"}`}>×</button>
                                                 </span>
+                                                </React.Fragment>
                                             ))}
                                             <input value={classDraft[grp.className] || ""} placeholder="如 SU1D" aria-label={`新增${grp.className}班級`}
                                                 onChange={(e) => setClassDraft({ ...classDraft, [grp.className]: e.target.value })}
