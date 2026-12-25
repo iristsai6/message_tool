@@ -704,12 +704,13 @@ function App() {
                                     <input type="date" value={leaveDate} onChange={(e) => setLeaveDate(e.target.value)} className="flex-1 min-w-0 bg-slate-900 border border-slate-600 rounded px-2 py-1 [color-scheme:dark]" />
                                 </label>
                                 <span className="text-slate-300">今日帶班班級</span>
-                                <div className="flex flex-wrap gap-1.5">
-                                    {leaveClasses.map(c => (
-                                        <button key={c} type="button" onClick={() => setLeaveClass(c)} aria-pressed={leaveClass === c}
-                                            className={`rounded-full px-2.5 py-1 text-xs border ${leaveClass === c ? "bg-amber-500 text-slate-900 border-amber-500 font-bold" : "bg-slate-900 text-slate-300 border-slate-600"}`}>{c}</button>
-                                    ))}
-                                    <input aria-label="其他班級" placeholder="其他班級" value={leaveClasses.includes(leaveClass) ? "" : leaveClass} onChange={(e) => setLeaveClass(e.target.value)} className="w-24 bg-slate-900 border border-slate-600 rounded-full px-2.5 py-1 text-xs" />
+                                <div className="flex gap-1.5">
+                                    <select aria-label="今日帶班班級" value={leaveClasses.includes(leaveClass) ? leaveClass : ""} onChange={(e) => setLeaveClass(e.target.value)}
+                                        className="flex-1 min-w-0 bg-slate-700 border border-slate-600 rounded-lg p-1.5 px-3 outline-none text-sm font-semibold text-amber-400">
+                                        <option value="">請選擇</option>
+                                        {leaveClasses.map(c => <option key={c} value={c}>{c}</option>)}
+                                    </select>
+                                    <input aria-label="其他班級" placeholder="其他班級" value={leaveClasses.includes(leaveClass) ? "" : leaveClass} onChange={(e) => setLeaveClass(e.target.value)} className="w-24 bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-1 text-xs" />
                                 </div>
                                 <div className="flex gap-1.5">
                                     <input aria-label="補課連結" placeholder="貼上補課長網址..." value={longUrl} onChange={(e) => { setLongUrl(e.target.value); setShortUrl(""); }} onKeyDown={(e) => e.key === 'Enter' && handleShortenUrl()}
