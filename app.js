@@ -1336,6 +1336,7 @@ function RosterTab() {
                             </ol>
                         </details>
                         <p className="text-xs text-slate-400"><BulbIcon size={13} className="inline mr-1 align-[-2px]" />修改資料時：按 Enter 往下一列，Shift＋Enter 往上一列，按 Tab 往右一格。</p>
+                        <p className="text-xs text-slate-400"><span className="text-rose-300 font-bold">刪除</span>：移除整筆不需要的資料，讓匯出的表單只保留需要的內容（按錯可以復原）。</p>
                         <div className="overflow-x-auto custom-scrollbar bg-slate-800 border border-slate-700 rounded-xl">
                             <table className="w-full text-sm text-left">
                                 <thead className="text-slate-400 border-b border-slate-700">
