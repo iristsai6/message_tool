@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.1.1";
+const APP_VERSION = "v3.1.2";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -49,14 +49,18 @@ const defaultTemplates = {
     "短版提醒通知": "家長您好，提醒您孩子本週英文小考成績為 {小考分數} 分，小說分數為 {小說分數} 分，尚未達到班級標準，再請協助提醒孩子完成進度與複習唷！",
     "小說閱讀提醒（留校）": "家長您好～😊\n\n老師近期有觀察到{姓名}的小說閱讀量較不足，希望能協助{姓名}建立更穩定的英文閱讀習慣。\n\n想請問家長，今天下課後方便讓{姓名}留在教室閱讀至晚上 10:00 嗎？我們這邊也會與{姓名}溝通，提醒{姓名}平時要安排固定的閱讀時間，並養成主動還書的習慣。\n\n希望透過老師與家長一起督促，讓{姓名}慢慢提升閱讀量，持續累積英文實力唷！❤️",
     "缺席關懷（先打電話）": "{姓名}家長您好 ❤️\n剛剛有撥電話過去但未接通。\n因目前還沒有看到{姓名}到班，想先跟您確認一下，{姓名}今天是否有臨時行程或請假的安排呢？\n因為我們很關心{姓名}的出席狀況，再麻煩家長有空時回覆我們喔~謝謝您！",
-    "缺席關懷（家長回覆後）": "好的!了解了！❤️\n謝謝您告知我們，讓我們能掌握{姓名}的狀況。\n這邊再麻煩家長協助完成請假申請，我們收到後會依照班級規定協助提供請假補課連結給您。\n之後若有需要請假，都可以透過官方LINE下方表單填寫請假申請，讓我們能更完整地掌握{姓名}的出席及課程安排。\n如果操作上有任何問題，也都可以再跟我們說，我們會協助您處理喔！"
+    "缺席關懷（家長回覆後）": "好的!了解了！❤️\n謝謝您告知我們，讓我們能掌握{姓名}的狀況。\n這邊再麻煩家長協助完成請假申請，我們收到後會依照班級規定協助提供請假補課連結給您。\n之後若有需要請假，都可以透過官方LINE下方表單填寫請假申請，讓我們能更完整地掌握{姓名}的出席及課程安排。\n如果操作上有任何問題，也都可以再跟我們說，我們會協助您處理喔！",
+    "請假補課通知": "📚 親愛的家長您好：\n已收到今天的請假通知，提醒您記得安排後續補課 💛\n✅補完課程也請回覆告知我們孩子補課完成的日期,讓我們講師更確定孩子的狀況\n✅補課時請同步做好筆記，將不清楚的內容記下來，下次到班帶著教材與問題詢問老師。若補課安排上有任何困難，也歡迎告訴我們，一起協調。\n\n以下是 {日期} {班級} 的【補課資料連結】，資料會於隔天下午 15:00 前陸續同步完成。\n🔗 補課連結：{補課連結}\n📌 補課完成步驟：\n\n① 考卷練習\n請先開啟考卷，完成 30 分鐘練習。\n\n② 觀看課程影片\n點開影片，完整觀看本次課程內容。\n\n③ 抄寫並完成作業\n請準備一張空白紙，抄寫作業並完成，於下次上課時繳交。\n\n④ 抄寫單字\n請將本次課程單字抄寫在字卡上，下次上課會進行考試，請孩子務必提前複習喔！📖✨\n\n再麻煩家長協助提醒孩子按時完成，謝謝家長的配合與支持❤️"
 };
 
 // 舊版預設模板含寫死的成績與缺交敘述；瀏覽器若存有「未修改過」的舊版，自動換成新版
 const LEGACY_DEFAULT_TEMPLATE = "家長您好，和您分享孩子近期的英文學習狀況。\n\n{studentName}最近三次小考成績從 70 分、80 分進步到{test_score} 分，單字掌握比之前穩定；課堂上也開始能用完整句子回答問題。\n\n目前需要加強的是\n\n🔺 {加強項目}。\n🔺 閱讀提升一個level的小說。\n🔺 本班講師規定目標，目前累積到{BookScore}分！\n\n另外，本週有一項錄音尚未繳交。\n📍老師檢查方式會先確認完成狀況，再檢查發音與流暢度。\n\n我們已與講師確認，接下來會先帶孩子示範一次故事摘要，與朗讀。請孩子於下週上課前完成小說閱讀及補交錄音。";
 
 // 給老師看的中文標籤；舊的英文代碼仍然可以使用
-const INSERT_TAGS = ["姓名", "英文名", "班級", "小考分數", "小說分數", "加強項目", "老師留言"];
+const INSERT_TAGS = ["姓名", "英文名", "班級", "小考分數", "小說分數", "加強項目", "老師留言", "日期", "補課連結"];
+// 請假通知的日期顯示成 12/25（五）
+const todayInput = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const formatLeaveDate = (v) => { if (!v) return ""; const d = new Date(`${v}T00:00:00`); return `${d.getMonth() + 1}/${d.getDate()}（${"日一二三四五六"[d.getDay()]}）`; };
 const toChineseTags = (text) => text
     .replace(/\{studentName\}/g, "{姓名}")
     .replace(/\{englishName\}/g, "{英文名}")
@@ -1336,29 +1340,31 @@ function RosterTab() {
                             </ol>
                         </details>
                         <p className="text-xs text-slate-400"><BulbIcon size={13} className="inline mr-1 align-[-2px]" />修改資料時：按 Enter 往下一列，Shift＋Enter 往上一列，按 Tab 往右一格。</p>
+                        <p className="text-xs text-slate-400"><span className="text-rose-300 font-bold">刪除</span>：移除整筆不需要的資料，讓匯出的表單只保留需要的內容（按錯可以復原）。</p>
                         <div className="overflow-x-auto custom-scrollbar bg-slate-800 border border-slate-700 rounded-xl">
                             <table className="w-full text-sm text-left">
                                 <thead className="text-slate-400 border-b border-slate-700">
-                                    <tr><th className="p-3">結果</th><th className="p-3">實際名單</th><th className="p-3">資料庫</th><th className="p-3">修正後（可直接改）</th></tr>
+                                    <tr><th className="p-3">結果</th><th className="p-3">實際名單</th><th className="p-3">資料庫</th><th className="p-3">修正後（可直接改）{items.length > 0 && months.map(m => (
+                                        <span key={m} className="ml-2 inline-block"><CopyButton text={items.map(({ r, v }) => scoreOf(v || fixed(r), m)).join("\n")} what={`整欄${m}月小說分數`} label={`複製整欄 ${m}月分數`} skipTab /></span>
+                                    ))}</th></tr>
                                 </thead>
                                 <tbody>
                                     {items.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="4"><CheckIcon size={14} className="inline mr-1 align-[-2px]" />沒有需要處理的項目</td></tr>}
                                     {items.map(({ r, v }) => v ? (
                                         <tr key={v.key} className="border-b border-slate-700/60 bg-amber-500/10">
-                                            <td className="p-3 text-amber-300">手動新增</td>
+                                            <td className="p-3 text-amber-300">手動新增<div className="mt-1"><ConfirmButton label="刪除" title="刪除這位新增的學生" onConfirm={() => setAdded(prev => prev.filter(x => x.key !== v.key))} /></div></td>
                                             <td className="p-3 text-slate-500">—</td>
                                             <td className="p-3 text-slate-500">—</td>
                                             <td className="p-3">
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span>{v.id}</span>{v.id && <CopyButton text={v.id} what="學號" />}<span>{v.name}</span><span className="text-slate-400">{v.en}</span>
-                                                    {months.map(m => scoreOf(v, m) && <span key={m} className="text-xs text-slate-400">{m}月小說：{scoreOf(v, m)}</span>)}
-                                                    <ConfirmButton label="刪除" title="刪除這位新增的學生" onConfirm={() => setAdded(prev => prev.filter(x => x.key !== v.key))} />
+                                                    {months.map(m => scoreOf(v, m) && <span key={m} className="text-xs text-slate-400">{m}月小說：{scoreOf(v, m)} <CopyButton text={scoreOf(v, m)} what={`${m}月小說分數`} /></span>)}
                                                 </div>
                                             </td>
                                         </tr>
                                     ) : (
                                         <tr key={r.key || `${r.type}-${r.a ? r.a.row : ""}-${r.d ? r.d.row : ""}-${r.note}`} className="border-b border-slate-700/60">
-                                            <td className={`p-3 ${r.type === "一致" ? "text-emerald-300" : "text-rose-300"}`}>{r.type}<div className="text-xs text-slate-400">{r.note}</div></td>
+                                            <td className={`p-3 ${r.type === "一致" ? "text-emerald-300" : "text-rose-300"}`}>{r.type}<div className="text-xs text-slate-400">{r.note}</div><button type="button" onClick={() => setRemoved(prev => [...prev, r])} title="刪除整筆資料，不會匯出" className="mt-1 text-xs text-rose-300 border border-rose-400/40 rounded px-2 py-0.5 hover:bg-rose-500/10">刪除</button></td>
                                             <td className="p-3">{person(r.a, r.type === "資料庫沒有")}</td>
                                             <td className="p-3">{person(r.d)}</td>
                                             <td className="p-3">
@@ -1374,6 +1380,7 @@ function RosterTab() {
                                                         <label key={m} className="text-xs text-slate-400 flex items-center gap-1">{m}月
                                                             <input data-col={`score-${m}`} onKeyDown={moveDownOnEnter} aria-label={`修正後${m}月小說分數`} value={scoreOf(fixed(r), m)} onChange={(e) => setFix(r, { scores: { ...fixed(r).scores, [m]: e.target.value } })}
                                                                 className="w-14 bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm text-slate-100" />
+                                                            <CopyButton text={scoreOf(fixed(r), m)} what={`${m}月小說分數`} skipTab />
                                                         </label>
                                                     ))}
                                                     {r.a && r.d && r.type !== "一致" && (
@@ -1382,7 +1389,6 @@ function RosterTab() {
                                                             <button type="button" onClick={() => setFix(r, { id: r.d.id, name: r.d.name, en: r.d.en, scores: r.d.scores })} className="text-xs text-sky-300">用資料庫</button>
                                                         </React.Fragment>
                                                     )}
-                                                    <button type="button" onClick={() => setRemoved(prev => [...prev, r])} title="從清單移除，不會匯出" className="text-xs text-rose-300 px-1">刪除</button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -1620,6 +1626,11 @@ function App() {
     const [shortUrl, setShortUrl] = useState("");
     const [isShortening, setIsShortening] = useState(false);
 
+    // 請假補課通知：日期預設今天（可改）、今日帶班班級
+    const [leaveDate, setLeaveDate] = useState(todayInput);
+    const [leaveClass, setLeaveClass] = useState("");
+    const [leaveCopied, setLeaveCopied] = useState("");
+
     // --- 欄寬自由調整狀態 (action 置於第一欄) ---
     const [colWidths, setColWidths] = useState({
         action: 120,
@@ -1697,7 +1708,7 @@ function App() {
             }
             Object.keys(parsedTpls).forEach(k => { parsedTpls[k] = toChineseTags(parsedTpls[k]); });
             // 已存過模板的瀏覽器：新增的預設模板只補一次（之後刪掉就不會再出現）
-            [["app_added_reading_tpl", "小說閱讀提醒（留校）"], ["app_added_absence_tpl", "缺席關懷（先打電話）"], ["app_added_reply_tpl", "缺席關懷（家長回覆後）"]].forEach(([flag, tpl]) => {
+            [["app_added_reading_tpl", "小說閱讀提醒（留校）"], ["app_added_absence_tpl", "缺席關懷（先打電話）"], ["app_added_reply_tpl", "缺席關懷（家長回覆後）"], ["app_added_leave_tpl", "請假補課通知"]].forEach(([flag, tpl]) => {
                 if (localStorage.getItem(flag)) return;
                 if (!parsedTpls[tpl]) parsedTpls[tpl] = defaultTemplates[tpl];
                 localStorage.setItem('app_templates', JSON.stringify(parsedTpls));
@@ -1863,6 +1874,8 @@ function App() {
                 if (varName === '姓名') return studentName;
                 if (varName === '英文名') return englishName;
                 if (varName === '班級') return studentClass;
+                if (varName === '日期') return formatLeaveDate(leaveDate);
+                if (varName === '補課連結') return shortUrl || '{補課連結}';
                 varName = { '小考分數': 'test_score', '小說分數': 'bookscore' }[varName] || varName;
                 let targetCol = varName.includes('bookscore') || varName.includes('book_score') ? bookScoreCol : varName;
                 if (lowerRow[targetCol] !== undefined) return String(lowerRow[targetCol]);
@@ -1903,7 +1916,7 @@ function App() {
         if (excelData.length > 0) {
             reloadData();
         }
-    }, [excelData, templateText, month, defaultTest, defaultBook, isBroadcast, filterTest, filterBook, standards, signature]);
+    }, [excelData, templateText, month, defaultTest, defaultBook, isBroadcast, filterTest, filterBook, standards, signature, leaveDate, shortUrl]);
 
     // 選定月份找不到讀本欄位時，提示老師（否則分數會全部當成 0）
     const bookColumnWarning = useMemo(() => {
@@ -2006,12 +2019,27 @@ function App() {
         }
     };
 
+    // 請假通知：模板裡有 {補課連結} 就顯示側欄設定，不需要上傳 Excel
+    const isLeaveTemplate = templateText.includes("{補課連結}");
+    // 「150 TH」和「150TH」視為同一班，只留排程上的寫法
+    const leaveClasses = isLeaveTemplate ? [...new Map([
+        ...Object.keys(standards),
+        ...readJson(SCHEDULE_KEY, DEFAULT_SCHEDULE).map(r => r.name),
+        ...readJson(EXTRA_KEY, []).flatMap(a => (a.schedule || []).map(r => r.name))
+    ].map(c => [c.replace(/\s/g, "").toUpperCase(), c])).values()] : [];
+    const leaveReady = leaveClass.trim() && leaveDate && shortUrl;
+    const leaveMessage = templateText
+        .split("{日期}").join(formatLeaveDate(leaveDate) || "{日期}")
+        .split("{班級}").join(leaveClass.trim() || "{班級}")
+        .split("{補課連結}").join(shortUrl || "{補課連結}")
+        + (signature.trim() ? `\n\nby ${signature.trim()}` : "");
+
     // --- v2.0.0 新增：輸出/複製 Excel 範本 ---
     const handleExportTemplateExcel = () => {
         const bookCol = `BookScore(${month})`;
         // 依訊息框裡用到的標籤決定欄位；篩選名單需要的欄位一定保留
         const tags = [...new Set((toChineseTags(templateText).match(/\{[^{}\n]+\}/g) || []).map(t => t.slice(1, -1).trim()))];
-        const builtIn = ["姓名", "班級", "小考分數", "小說分數", "英文名", "老師留言"];
+        const builtIn = ["姓名", "班級", "小考分數", "小說分數", "英文名", "老師留言", "日期", "補課連結"];
         const extraCols = tags.filter(t => !builtIn.includes(t) && !/^(studentmec|class|studentname|englishname|test_score|book_?score.*)$/i.test(t));
         const allRows = [
             {
@@ -2175,6 +2203,31 @@ function App() {
                         </select>
                         {currentTemplateName === "缺席關懷（先打電話）" && (
                             <p className="text-sm font-bold text-rose-400"><PhoneIcon size={14} className="inline mr-1 align-[-2px]" />一定要先打電話，未接再傳訊息！</p>
+                        )}
+                        {isLeaveTemplate && (
+                            <div className="bg-slate-800 border border-amber-500/40 rounded-xl p-3 flex flex-col gap-2 text-sm">
+                                <p className="text-xs text-slate-400">日期預設今天，需要時可點日期更改。選今日帶班班級、貼上補課連結，會自動套入訊息。</p>
+                                <label className="flex items-center gap-2"><span className="shrink-0 text-slate-300">日期</span>
+                                    <input type="date" value={leaveDate} onChange={(e) => setLeaveDate(e.target.value)} className="flex-1 min-w-0 bg-slate-900 border border-slate-600 rounded px-2 py-1 [color-scheme:dark]" />
+                                </label>
+                                <span className="text-slate-300">今日帶班班級</span>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {leaveClasses.map(c => (
+                                        <button key={c} type="button" onClick={() => setLeaveClass(c)} aria-pressed={leaveClass === c}
+                                            className={`rounded-full px-2.5 py-1 text-xs border ${leaveClass === c ? "bg-amber-500 text-slate-900 border-amber-500 font-bold" : "bg-slate-900 text-slate-300 border-slate-600"}`}>{c}</button>
+                                    ))}
+                                    <input aria-label="其他班級" placeholder="其他班級" value={leaveClasses.includes(leaveClass) ? "" : leaveClass} onChange={(e) => setLeaveClass(e.target.value)} className="w-24 bg-slate-900 border border-slate-600 rounded-full px-2.5 py-1 text-xs" />
+                                </div>
+                                <div className="flex gap-1.5">
+                                    <input aria-label="補課連結" placeholder="貼上補課長網址..." value={longUrl} onChange={(e) => { setLongUrl(e.target.value); setShortUrl(""); }} onKeyDown={(e) => e.key === 'Enter' && handleShortenUrl()}
+                                        className="flex-1 min-w-0 bg-slate-900 border border-slate-600 rounded px-2 py-1 text-xs" />
+                                    <button type="button" onClick={handleShortenUrl} disabled={isShortening} className="bg-amber-500 text-slate-900 font-bold rounded px-3 py-1 text-xs whitespace-nowrap disabled:opacity-50">{isShortening ? "縮短中..." : "縮短並套入"}</button>
+                                </div>
+                                <pre className="whitespace-pre-wrap break-all font-sans text-xs text-slate-200 bg-slate-900 rounded p-2 max-h-48 overflow-auto custom-scrollbar">{leaveMessage}</pre>
+                                <button type="button" disabled={!leaveReady} onClick={async () => { await executeCopy(leaveMessage); setLeaveCopied(leaveMessage); }}
+                                    className="bg-emerald-600 text-white font-bold rounded py-2 disabled:opacity-40">{leaveCopied === leaveMessage ? "已複製" : "複製請假通知"}</button>
+                                {!leaveReady && <p className="text-xs text-rose-300">還需要：{[!leaveDate && "日期", !leaveClass.trim() && "班級", !shortUrl && "補課連結"].filter(Boolean).join("、")}</p>}
+                            </div>
                         )}
                         <textarea 
                             ref={templateRef}
@@ -2645,6 +2698,11 @@ function HelpModal({ onClose }) {
         },
         {
             cat: "訊息發送",
+            q: "Q18：請假補課通知要怎麼用？",
+            a: "在訊息清單選「請假補課通知」。日期預設今天（可改），點今日帶班班級，貼上補課長網址按「縮短並套入」，再按「複製請假通知」，不需要上傳 Excel。"
+        },
+        {
+            cat: "訊息發送",
             q: "Q7：缺席關懷訊息要怎麼使用？",
             a: "先打電話給家長，沒接通才傳「缺席關懷（先打電話）」。家長回覆之後，再用「缺席關懷（家長回覆後）」。"
         },
@@ -2691,7 +2749,7 @@ function HelpModal({ onClose }) {
         {
             cat: "名單對照",
             q: "Q16：名單對照怎麼快速修改資料？",
-            a: "在「修正後」欄：按 Enter 往下一列，Shift＋Enter 往上一列，Tab 往右一格。不需要輸出的列按「刪除」，按錯可按上方的「復原」。"
+            a: "在「修正後」欄：按 Enter 往下一列，Shift＋Enter 往上一列，Tab 往右一格。不需要輸出的資料按「結果」欄的「刪除」（整筆移除），按錯可按上方的「復原」。分數旁的「複製」可複製單一分數；表頭的「複製整欄」會依畫面順序複製整欄分數（空白保留），可直接貼到試算表。"
         },
         {
             cat: "名單對照",
