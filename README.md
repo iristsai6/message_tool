@@ -1,6 +1,6 @@
 # 🍎 [輔導小工具](https://iristsai6.github.io/message_tool/)
 
-![Version](https://img.shields.io/badge/version-3.1.0-amber)
+![Version](https://img.shields.io/badge/version-3.1.1-amber)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Desktop-slate)
 
@@ -23,6 +23,9 @@
 ---
 
 ## ✨ 核心特色與功能 
+
+*v3.1.1*（網頁版小幅更新）
+- 名單對照每一列新增「刪除」，只匯出需要的資料；按錯可以復原。
 
 *v3.1.0*（網頁版）
 - 版本號改為滿十進位（3.0.10 之後是 3.1.0）。

@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.1.0";
+const APP_VERSION = "v3.1.1";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -1176,14 +1176,17 @@ function RosterTab() {
         if (restored) return restored.rows.map((v, i) => ({ type: v.status, note: "", saved: v, a: v.status === "資料庫沒有" ? { ...v, row: i } : null, d: null, key: `saved-${restored.key}-${i}` }));
         return actual && db ? compareRosters(actual, db) : [];
     }, [actual, db, restored]);
-    useEffect(() => { setEdits(new Map()); }, [results]);
+    // 按「刪除」的列：不顯示、不匯出、不存進紀錄
+    const [removed, setRemoved] = useState([]);
+    useEffect(() => { setEdits(new Map()); setRemoved([]); }, [results]);
+    const live = results.filter(r => !removed.includes(r));
     // 依目前選的筆畫順序排；沒有姓名的放最後
     const byName = (x, y) => {
         if (!x || !y) return x ? -1 : y ? 1 : 0;
         return (order === "desc" ? -1 : 1) * STROKE_ORDER.compare(x, y);
     };
-    const shown = results.filter(r => filter === "ALL" || (filter === "problem" ? r.type !== "一致" : r.type === filter));
-    const count = (t) => results.filter(r => r.type === t).length;
+    const shown = live.filter(r => filter === "ALL" || (filter === "problem" ? r.type !== "一致" : r.type === filter));
+    const count = (t) => live.filter(r => r.type === t).length;
 
     const months = [...new Set(restored ? restored.rows.flatMap(v => Object.keys(v.scores)).map(Number)
         : [...(actual ? actual.months : []), ...(db ? db.months : [])])].sort((a, b) => a - b);
@@ -1214,7 +1217,7 @@ function RosterTab() {
         if (/^\d{1,4}$/.test(id)) id = id.padStart(5, '0');
         const name = cellText(draft.name), en = cellText(draft.en);
         if (!id && !name && !en) { setAddError("請先填寫學號或姓名"); return; }
-        if (id && (added.some(x => x.id === id) || results.some(r => fixed(r).id === id))) { setAddError(`學號 ${id} 已經在清單裡`); return; }
+        if (id && (added.some(x => x.id === id) || live.some(r => fixed(r).id === id))) { setAddError(`學號 ${id} 已經在清單裡`); return; }
         setAdded(prev => [{ key: Date.now(), id, name, en, scores: draft.scores }, ...prev]);
         setDraft({ id: "", name: "", en: "", scores: {} });
         setAddError("");
@@ -1227,7 +1230,7 @@ function RosterTab() {
         try { localStorage.setItem(ROSTER_HISTORY_KEY, JSON.stringify(next)); } catch (err) { /* 空間不足時只留在畫面上 */ }
     };
     const saveSnapshot = (label) => {
-        const rows = [...results.map(r => ({ status: r.type, v: fixed(r), name: merged(r).name })), ...added.map(v => ({ status: "手動新增", v, name: v.name }))]
+        const rows = [...live.map(r => ({ status: r.type, v: fixed(r), name: merged(r).name })), ...added.map(v => ({ status: "手動新增", v, name: v.name }))]
             .sort((x, y) => byName(x.name, y.name))
             .map(({ status, v }) => ({ status, id: v.id, name: maskName(v.name), en: v.en, scores: { ...v.scores } }));
         const same = history[0] && JSON.stringify(history[0].rows) === JSON.stringify(rows);
@@ -1256,7 +1259,7 @@ function RosterTab() {
         });
         // 以實際名單為準的完整清單，套用網頁上的修正
         const byRow = new Map(results.filter(r => r.a).map(r => [r.a, r]));
-        const corrected = [...(restored ? results.map(fixed) : source.list.map(a => (byRow.has(a) ? fixed(byRow.get(a)) : a))), ...added]
+        const corrected = [...(restored ? live.map(fixed) : source.list.filter(a => !removed.includes(byRow.get(a))).map(a => (byRow.has(a) ? fixed(byRow.get(a)) : a))), ...added]
             .sort((x, y) => byName(x.name, y.name))
             .map(v => ({ studentMec: v.id, studentName: maskName(v.name), englishName: v.en, class: v.cls, ...scoreCells("", v) }));
         const wb = window.XLSX.utils.book_new();
@@ -1312,8 +1315,13 @@ function RosterTab() {
                             <button type="button" onClick={() => saveSnapshot("手動儲存")} className="border border-slate-600 rounded px-3 py-1 text-slate-200 hover:bg-slate-700">儲存紀錄</button>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                            {chip("problem", `有問題 ${results.length - count("一致")}`)}
-                            {chip("ALL", `全部 ${results.length}`)}
+                            {chip("problem", `有問題 ${live.length - count("一致")}`)}
+                            {chip("ALL", `全部 ${live.length}`)}
+                            {removed.length > 0 && (
+                                <span className="text-xs text-slate-400">已刪除 {removed.length} 筆
+                                    <button type="button" onClick={() => setRemoved(removed.slice(0, -1))} className="ml-2 text-sky-300">復原</button>
+                                </span>
+                            )}
                             <select value={order} onChange={(e) => setOrder(e.target.value)} className="ml-auto bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm">
                                 <option value="desc">姓名筆畫：多 → 少</option>
                                 <option value="asc">姓名筆畫：少 → 多</option>
@@ -1374,6 +1382,7 @@ function RosterTab() {
                                                             <button type="button" onClick={() => setFix(r, { id: r.d.id, name: r.d.name, en: r.d.en, scores: r.d.scores })} className="text-xs text-sky-300">用資料庫</button>
                                                         </React.Fragment>
                                                     )}
+                                                    <button type="button" onClick={() => setRemoved(prev => [...prev, r])} title="從清單移除，不會匯出" className="text-xs text-rose-300 px-1">刪除</button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -2682,7 +2691,7 @@ function HelpModal({ onClose }) {
         {
             cat: "名單對照",
             q: "Q16：名單對照怎麼快速修改資料？",
-            a: "在「修正後」欄：按 Enter 往下一列，Shift＋Enter 往上一列，Tab 往右一格。"
+            a: "在「修正後」欄：按 Enter 往下一列，Shift＋Enter 往上一列，Tab 往右一格。不需要輸出的列按「刪除」，按錯可按上方的「復原」。"
         },
         {
             cat: "名單對照",
