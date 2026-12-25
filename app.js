@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.0.7";
+const APP_VERSION = "v3.0.8";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -725,7 +725,7 @@ function ProgressTab() {
                 <h2 className="font-bold text-slate-200 mr-1">活動排程</h2>
                 {headerButton("new", "tour-step-new-schedule", <PlusIcon size={16} />, "新增排程")}
                 {headerButton("history", "tour-step-progress-history", <HistoryIcon size={16} />, "排程紀錄")}
-                {headerButton("archive", undefined, <ArchiveIcon size={16} />, "已封存的排程")}
+                {headerButton("archive", "tour-step-archive-list", <ArchiveIcon size={16} />, "已封存的排程")}
             </div>
             {(panel === "new" || active.length === 0) && <NewScheduleForm onAdd={(name) => { addSchedule(name); setPanel(null); }} />}
             {panel === "history" && historyTarget && (
@@ -2125,7 +2125,7 @@ function App() {
                         <div className="flex gap-1.5">
                             <input 
                                 type="url" 
-                                placeholder="貼上長網址 (例如 Google 表單)..."
+                                placeholder="貼上長網址 (例如 Dropbox 連結)..."
                                 className="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-amber-500"
                                 value={longUrl}
                                 onChange={(e) => setLongUrl(e.target.value)}
@@ -2552,6 +2552,9 @@ function HelpModal({ onClose }) {
                 {/* 捲動內容區 */}
                 <div className="p-6 flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-5">
                     
+                    {/* 影片教學 */}
+                    <video src="tutorial.mp4" poster="tutorial.jpg" controls playsInline preload="none" className="w-full shrink-0 rounded-xl border border-slate-700" />
+
                     {/* 區塊一：新手 3 條核心懶人包 */}
                     <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4">
                         <h3 className="font-bold text-amber-400 text-sm mb-2 flex items-center gap-1.5">
@@ -2695,17 +2698,27 @@ const PROGRESS_TOUR_STEPS = [
         tip: "紀錄最多 30 筆，只存在這台電腦。"
     },
     {
-        targetId: "tour-step-archive", icon: <ArchiveIcon size={22} className="text-amber-400" />, title: "第六步：新增與封存排程",
-        desc: "另一個活動按「活動排程」旁的加號。結束的活動按排程右邊的封存盒圖示收起來，紀錄都會保留。",
-        tip: "封存的排程按「活動排程」旁的封存盒圖示，可以查看或取消封存。"
+        targetId: "tour-step-new-schedule", icon: <PlusIcon size={22} className="text-amber-400" />, title: "第六步：新增排程",
+        desc: "另一個活動按「活動排程」旁的加號，每個排程有自己的班級、分組和每週內容。",
+        tip: "點排程標題可以收合。"
     },
     {
-        targetId: "tour-step-add-material", icon: <FileIcon size={22} className="text-amber-400" />, title: "第七步：新增要發的資料",
+        targetId: "tour-step-archive", icon: <ArchiveIcon size={22} className="text-amber-400" />, title: "第七步：封存排程",
+        desc: "活動結束時，按排程右邊的封存盒圖示，再按「確定封存」。資料和紀錄都會保留。",
+        tip: "封存不是刪除，隨時可以取回。"
+    },
+    {
+        targetId: "tour-step-archive-list", icon: <ArchiveIcon size={22} className="text-amber-400" />, title: "第八步：看封存紀錄",
+        desc: "按「活動排程」旁的封存盒圖示，可以看已封存的排程、按「查看紀錄」，或按「取消封存」放回來。",
+        tip: "第一個排程不能永久刪除。"
+    },
+    {
+        targetId: "tour-step-add-material", icon: <FileIcon size={22} className="text-amber-400" />, title: "第九步：新增要發的資料",
         desc: "輸入回條、傳單或說明書的名稱。需要收回的資料，先勾「需要收回」再按新增。",
         tip: "例如：家長試用回條、AI Speak 方案傳單。"
     },
     {
-        targetId: "tour-step-materials", icon: <CheckCircleIcon size={22} className="text-amber-400" />, title: "第八步：記錄發放與回收",
+        targetId: "tour-step-materials", icon: <CheckCircleIcon size={22} className="text-amber-400" />, title: "第十步：記錄發放與回收",
         desc: "點各班的按鈕切換狀態：未發 → 已發；回條類再點一次是已收齊。班級名稱下面顯示完成幾項。",
         tip: "班級多的時候，表格可以左右捲動。"
     }
@@ -2734,7 +2747,7 @@ function SpotlightTourModal({ onClose, steps }) {
             targetId: "tour-step-shortener",
             icon: <LinkIcon size={22} className="text-amber-400" />,
             title: "第三步：內建縮網址 URL 小工具",
-            desc: "需要在通知中附上 Google 表單或線上測驗連結嗎？直接貼上長網址並點擊「縮短」，即可一鍵轉換為簡潔短網址並自動複製，還能直接插入訊息模板中。",
+            desc: "需要在通知中附上 Dropbox 或線上測驗連結嗎？直接貼上長網址並點擊「縮短」，即可一鍵轉換為簡潔短網址並自動複製，還能直接插入訊息模板中。",
             tip: "提示：支援雙重備援機制，縮短後的網址可直接貼入家長通知使用。"
         },
         {
