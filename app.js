@@ -1664,6 +1664,7 @@ function App() {
     const [showHistory, setShowHistory] = useState(false);
     const [showHelpModal, setShowHelpModal] = useState(false);
     const [showTour, setShowTour] = useState(false);
+    const [showParams, setShowParams] = useState(false); // 參數面板預設收合
 
     // --- v2.0.0 新增：縮網址小工具狀態 ---
     const [longUrl, setLongUrl] = useState("");
@@ -2366,7 +2367,10 @@ function App() {
                     {/* 參數設定區 */}
                     <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col gap-3.5">
                         <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">參數設定與班級群組</h3>
+                            <button type="button" onClick={() => setShowParams(!showParams)} aria-expanded={showParams || showTour}
+                                className="flex items-center gap-1.5 text-sm font-semibold text-slate-400 uppercase tracking-wider hover:text-amber-300">
+                                <span aria-hidden="true">{showParams || showTour ? "▾" : "▸"}</span>參數設定與班級群組
+                            </button>
                             <button 
                                 onClick={() => setShowSettings(true)}
                                 className="text-xs flex items-center gap-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 border border-amber-500/40 px-2.5 py-1 rounded-lg font-semibold transition-colors"
@@ -2375,6 +2379,8 @@ function App() {
                             </button>
                         </div>
 
+                        {bookColumnWarning && <p className="text-xs text-rose-400 leading-relaxed"><AlertIcon size={13} className="inline mr-1 align-[-2px]" />{bookColumnWarning}</p>}
+                        <div className={showParams || showTour ? "flex flex-col gap-3.5" : "hidden"}>
                         {/* 依等級排列：每一列是一個等級的標準和它的班級 */}
                         <div className="flex flex-col gap-1 bg-slate-900/60 p-2 rounded-lg border border-slate-700/80">
                             {groupKeys.map(key => {
@@ -2408,7 +2414,6 @@ function App() {
                                 ))}
                             </select>
                         </div>
-                        {bookColumnWarning && <p className="text-xs text-rose-400 leading-relaxed"><AlertIcon size={13} className="inline mr-1 align-[-2px]" />{bookColumnWarning}</p>}
 
                         <div className="flex items-center gap-2">
                             <label className="text-xs text-slate-400 whitespace-nowrap">預設小考:</label>
@@ -2456,6 +2461,7 @@ function App() {
                             >
                                 {filterBook ? <CheckIcon size={13} /> : <CircleIcon size={11} />} 小說未達標
                             </button>
+                        </div>
                         </div>
                     </div>
 
