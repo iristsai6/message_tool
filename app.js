@@ -87,7 +87,7 @@ const findStandard = (standards, className, levels) => {
 
 const defaultTemplates = {
     "預設英文學習狀況回報": "家長您好，和您分享孩子近期的英文學習狀況。\n\n{姓名}本次小考成績為 {小考分數} 分，目前小說讀本累積 {小說分數} 分。\n\n目前需要加強的是\n\n🔺 {加強項目}。\n\n請協助提醒孩子於下週上課前完成小說閱讀與複習，謝謝您！",
-    "給 GPT 的資料": "中文名：{姓名}\n英文名：{英文名}\n小考分數：{小考分數}\n小說成績：{小說分數}\n單字錯：{單字錯}\n句子錯：{句子錯}",
+    "給 GPT 的資料": "中文名：{姓名}\n英文名：{英文名}\n小考分數：{小考分數}\n小說成績：{小說分數}\n單字錯：{單字錯}\n句子錯：{句子錯}\n老師備註：{老師留言}",
     "群發訊息": "家長您好，提醒您{姓名}本週須參加{班級}大會考唷！逾時十分鐘則不予入場考試!!",
     "短版提醒通知": "家長您好，提醒您孩子本週英文小考成績為 {小考分數} 分，小說分數為 {小說分數} 分，尚未達到班級標準，再請協助提醒孩子完成進度與複習唷！",
     "小說閱讀提醒（留校）": "家長您好～😊\n\n老師近期有觀察到{姓名}的小說閱讀量較不足，希望能協助{姓名}建立更穩定的英文閱讀習慣。\n\n想請問家長，今天下課後方便讓{姓名}留在教室閱讀至晚上 10:00 嗎？我們這邊也會與{姓名}溝通，提醒{姓名}平時要安排固定的閱讀時間，並養成主動還書的習慣。\n\n希望透過老師與家長一起督促，讓{姓名}慢慢提升閱讀量，持續累積英文實力唷！❤️",
@@ -2723,10 +2723,10 @@ function App() {
                                                 <td className="py-2.5 px-3 text-slate-300 text-xs leading-relaxed relative" style={{ width: `${colWidths.score}px` }}>
                                                     {statusStr}
                                                     <div className="grid grid-cols-2 gap-1 mt-1.5 pb-1">
-                                                        {[["test_score", "小考"], ["book", "小說"], ["單字錯", "單字錯"], ["句子錯", "句子錯"]].map(([field, label]) => (
-                                                            <label key={field} className="flex items-center gap-1 text-[11px] text-slate-400 whitespace-nowrap">
+                                                        {[["test_score", "小考"], ["book", "小說"], ["單字錯", "單字錯"], ["句子錯", "句子錯"], ["老師留言", "備註"]].map(([field, label]) => (
+                                                            <label key={field} className={`${field === "老師留言" ? "col-span-2 " : ""}flex items-center gap-1 text-[11px] text-slate-400 whitespace-nowrap`}>
                                                                 <span className="w-9 shrink-0">{label}</span>
-                                                                <input inputMode="decimal" aria-label={`${item.studentName} ${label}`} value={excelData[item.rowIndex]?.[fieldKey(excelData[item.rowIndex], field)] ?? ""} onChange={(e) => keyIn(item.rowIndex, field, e.target.value)}
+                                                                <input inputMode={field === "老師留言" ? "text" : "decimal"} aria-label={`${item.studentName} ${label}`} value={excelData[item.rowIndex]?.[fieldKey(excelData[item.rowIndex], field)] ?? ""} onChange={(e) => keyIn(item.rowIndex, field, e.target.value)}
                                                                     className="w-full min-w-0 bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-xs text-white outline-none focus:border-amber-500" />
                                                             </label>
                                                         ))}
