@@ -2068,6 +2068,7 @@ function App() {
     ].map(c => [classKey(c), c])).values()].sort((a, b) => levelOf(a) - levelOf(b));
     const leaveClasses = isLeaveTemplate ? allClasses : [];
     const groupKeys = Object.keys(standards).sort((a, b) => levelOf(a) - levelOf(b));
+    const membersOf = (key) => isLevelKey(key) ? allClasses.filter(c => levelOf(c) === Number(key) && !standards[c]) : [];
     const leaveReady = leaveClass.trim() && leaveDate && shortUrl;
     const leaveMessage = templateText
         .split("{日期}").join(formatLeaveDate(leaveDate) || "{日期}")
@@ -2334,7 +2335,7 @@ function App() {
                             {groupKeys.map(key => {
                                 const val = standards[key];
                                 const extra = ((val.groupName || "").match(/（(.+)）/) || [])[1];
-                                const members = isLevelKey(key) ? allClasses.filter(c => levelOf(c) === Number(key) && !standards[c]) : [];
+                                const members = membersOf(key);
                                 return (
                                     <div key={key} className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                         <strong className="text-amber-400 w-12 shrink-0">{key}</strong>
@@ -2676,6 +2677,7 @@ function App() {
             {/* 設定 Modal */}
             {showSettings && (
                 <SettingsModal 
+                    membersOf={membersOf}
                     standards={standards} 
                     templates={templates} 
                     onClose={() => setShowSettings(false)} 
@@ -3263,7 +3265,7 @@ function SpotlightTourModal({ onClose, steps }) {
 }
 
 // --- 設定對話框組件 ---
-function SettingsModal({ standards, templates, onClose, onSave }) {
+function SettingsModal({ standards, templates, membersOf, onClose, onSave }) {
     const [groupList, setGroupList] = useState(() => 
         Object.entries(standards).map(([cls, val], idx) => ({
             id: Date.now() + idx,
@@ -3456,6 +3458,12 @@ function SettingsModal({ standards, templates, onClose, onSave }) {
                                             <TrashIcon size={15} />
                                         </button>
                                     </div>
+                                    {membersOf(grp.className).length > 0 && (
+                                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                            <span className="text-slate-400">班級:</span>
+                                            {membersOf(grp.className).map(c => <span key={c} className="bg-slate-800 border border-slate-600 text-slate-200 px-1.5 py-0.5 rounded-md">{c}</span>)}
+                                        </div>
+                                    )}
                                     <div className="flex items-center gap-3 text-xs pt-1 border-t border-slate-800">
                                         <div className="flex items-center gap-1.5 flex-1">
                                             <span className="text-slate-400">小考達標:</span>
