@@ -1,6 +1,6 @@
 # 🍎 [輔導小工具](https://iristsai6.github.io/message_tool/)
 
-![Version](https://img.shields.io/badge/version-3.1.7-amber)
+![Version](https://img.shields.io/badge/version-3.1.8-amber)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Desktop-slate)
 
@@ -31,6 +31,7 @@
 - 「管理模板」獨立成視窗；班級群組管理只放班級。
 - 選班級改成下拉選單，請假補課通知會自動帶入；署名移到訊息選單上方。
 - 同步設定新增「設定步驟」視窗。
+- 班級進度：左右拖色塊就能改該班排程日期（一次一週）。
 - 網頁程式依功能拆到 `js/` 資料夾。
 
 *v3.1.7*（網頁版小幅更新）

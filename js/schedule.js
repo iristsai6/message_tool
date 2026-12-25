@@ -67,6 +67,31 @@ function ScheduleChart({ plan, rows, classOptions, onChange, onRename }) {
     for (let n = first; n < last; n += 7) weeks.push(n);
 
     const patch = (name, change) => onChange(list => list.map(r => r.name === name ? { ...r, ...change(r) } : r));
+    // 左右拖色塊：整班排程以「週」為單位移動；沒有拖動就是原本的打勾
+    const [drag, setDrag] = useState(null); // { name, weeks }
+    const dragRef = React.useRef(null);
+    const isoDay = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+    const shifted = (row) => drag && drag.name === row.name ? isoDay(dayNo(row.demo) + drag.weeks * 7) : row.demo;
+    const startDrag = (e, name) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        dragRef.current = { name, x: e.clientX, weeks: 0, moved: false };
+    };
+    const moveDrag = (e) => {
+        const d = dragRef.current;
+        if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        const dx = e.clientX - d.x;
+        if (Math.abs(dx) > 5) d.moved = true;
+        if (!d.moved) return;
+        d.weeks = Math.round(dx / (7 * DAY));
+        setDrag({ name: d.name, weeks: d.weeks });
+    };
+    const endDrag = () => {
+        const d = dragRef.current;
+        if (d && d.weeks) patch(d.name, r => ({ demo: isoDay(dayNo(r.demo) + d.weeks * 7) }));
+        setDrag(null);
+    };
+    const cancelDrag = () => { dragRef.current = null; setDrag(null); };
     const removeRow = (name) => onChange(list => list.filter(r => r.name !== name));
     const available = classOptions.filter(name => !rows.some(r => r.name === name));
     const togglePick = (name) => setPicked(list => list.includes(name) ? list.filter(n => n !== name) : [...list, name]);
@@ -115,20 +140,21 @@ function ScheduleChart({ plan, rows, classOptions, onChange, onRename }) {
                                         <input key={row.name} defaultValue={row.name} title="點一下可改班級名稱"
                                             onBlur={(e) => { const next = e.target.value.trim(); if (next && next !== row.name && !rows.some(r => r.name === next)) onRename(row.name, next); else e.target.value = row.name; }}
                                             className="w-16 font-semibold bg-transparent border border-transparent hover:border-slate-600 focus:border-amber-500 rounded outline-none" />
-                                        <input type="date" value={row.demo} onChange={(e) => { const demo = e.target.value; if (demo) patch(row.name, () => ({ demo })); }}
+                                        <input type="date" value={shifted(row)} onChange={(e) => { const demo = e.target.value; if (demo) patch(row.name, () => ({ demo })); }}
                                             className="bg-slate-900 border border-slate-600 rounded px-1 text-xs" />
                                         <ConfirmButton label={<XIcon size={13} />} title="刪除班級" onConfirm={() => removeRow(row.name)} />
                                     </div>
                                     <div className="relative h-8" style={{ width }}>
                                         {group.steps.map(([label, detail], i) => {
-                                            const start = dayNo(row.demo) + i * 7;
+                                            const start = dayNo(shifted(row)) + i * 7;
                                             const done = !!row.done[i];
                                             const current = today >= start && today < start + 7;
                                             return (
-                                                <button key={i} onClick={() => patch(row.name, r => ({ done: { ...r.done, [i]: !done } }))}
+                                                <button key={i} onClick={() => { const dragged = dragRef.current && dragRef.current.moved; dragRef.current = null; if (!dragged) patch(row.name, r => ({ done: { ...r.done, [i]: !done } })); }}
+                                                    onPointerDown={(e) => startDrag(e, row.name)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={cancelDrag}
                                                     title={`第 ${i + 1} 週（${shortDate(start)}–${shortDate(start + 6)}）${detail}`}
-                                                    className={`absolute top-1 h-6 rounded border text-[11px] whitespace-nowrap overflow-hidden ${WEEK_COLORS[i % WEEK_COLORS.length]} ${current ? "ring-2 ring-white/70" : ""} ${done ? "font-bold" : "opacity-60"}`}
-                                                    style={{ left: x(start) + 1, width: 7 * DAY - 2 }}>
+                                                    className={`absolute top-1 h-6 select-none cursor-grab active:cursor-grabbing rounded border text-[11px] whitespace-nowrap overflow-hidden ${WEEK_COLORS[i % WEEK_COLORS.length]} ${current ? "ring-2 ring-white/70" : ""} ${done ? "font-bold" : "opacity-60"}`}
+                                                    style={{ left: x(start) + 1, width: 7 * DAY - 2, touchAction: "pan-y" }}>
                                                     {done && <CheckIcon size={11} className="inline mr-0.5 align-[-1px]" />}{label}
                                                 </button>
                                             );
@@ -171,7 +197,7 @@ function ScheduleChart({ plan, rows, classOptions, onChange, onRename }) {
                     </button>
                 </div>
             </form>
-            <p className="text-xs text-slate-400">打勾的是已完成，點色塊可切換；滑鼠停在色塊上看該週工作。白線是今天，紅線是該組的試用期限。</p>
+            <p className="text-xs text-slate-400">打勾的是已完成，點色塊可切換；左右拖色塊可改該班的日期（一次一週）；滑鼠停在色塊上看該週工作。白線是今天，紅線是該組的試用期限。</p>
         </div>
     );
 }
