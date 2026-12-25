@@ -3350,7 +3350,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
         if (target) {
             // 最上面這排只改單一班，沒打班別就不動
             if (classKey(cls) === target.className) {
-                alert(`請輸入班別（例如 TH、SA）！這裡只會改單一班。`);
+                alert(`請輸入整個班（例如 ${target.className}SA）！這裡只會改單一班。`);
                 return;
             }
             // 打班級代碼：分數跟等級不同時，只記在這一個班
@@ -3475,7 +3475,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                 <label className="block text-[11px] text-amber-400 font-semibold mb-1">班級代碼 (對應 Excel)</label>
                                 <input 
                                     type="text" 
-                                    placeholder={pickedLevel ? "班別，例如 TH、SA" : "SA 或 300TU"} 
+                                    placeholder="整個班，例如 250SA" 
                                     className="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-amber-500"
                                     value={newClassName}
                                     onChange={(e) => handleRowName(e.target.value)}
@@ -3504,11 +3504,11 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                 onClick={handleAddGroup}
                                 className="w-full sm:w-auto bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold px-3.5 py-1.5 rounded-lg text-sm flex items-center justify-center gap-1 whitespace-nowrap transition-colors"
                             >
-                                <PlusIcon size={16} /> {!target ? "新增群組" : classKey(rowName) === target.className ? "請打班別" : `套用到 ${rowName.toUpperCase()}`}
+                                <PlusIcon size={16} /> {!target ? "新增群組" : classKey(rowName) === target.className ? "請輸入班級" : `套用到 ${rowName.toUpperCase()}`}
                             </button>
                         </div>
 
-                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：請打班別（如 TH），這裡改的分數只影響那一個班。按「儲存設定」才生效。</p>}
+                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：請輸入整個班（如 {target.className}SA），這裡改的分數只影響那一個班。按「儲存設定」才生效。</p>}
                         <p className="text-xs text-slate-400"><span className="inline-block w-3 h-3 rounded-sm bg-fuchsia-600 align-[-1px] mr-1"></span>紫紅底色：標準和等級預設不同的班級（括號是小考／小說）。</p>
 
                         {/* 已建立的群組卡片清單 */}
@@ -3545,7 +3545,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                                     <button type="button" onClick={() => removeClass(c)} aria-label={`刪除班級 ${c}`} className={`px-1.5 hover:text-rose-200 ${ownGroup(c) ? "text-white" : "text-slate-500"}`}>×</button>
                                                 </span>
                                             ))}
-                                            <input value={classDraft[grp.className] || ""} placeholder="如 SA" aria-label={`新增${grp.className}班級`}
+                                            <input value={classDraft[grp.className] || ""} placeholder={`如 ${grp.className}SA`} aria-label={`新增${grp.className}班級`}
                                                 onChange={(e) => setClassDraft({ ...classDraft, [grp.className]: e.target.value })}
                                                 onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addClass(grp.className); } }}
                                                 className="w-20 bg-slate-800 border border-slate-600 rounded px-1.5 py-0.5 text-white" />
