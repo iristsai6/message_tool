@@ -2185,11 +2185,10 @@ function App() {
             }
         ];
 
-        // 固定欄位；訊息裡另外插了其他標籤時才多加欄
+        // 學號、班級、姓名、兩個成績固定保留（篩選名單要用），其他欄位跟著目前模板的標籤走
         const headers = ["studentMec", "class", "studentName",
             ...(tags.includes("英文名") ? ["englishName"] : []),
-            "test_score", bookCol, "單字錯", "句子錯",
-            ...extraCols.filter(t => t !== "單字錯" && t !== "句子錯"),
+            "test_score", bookCol, ...extraCols,
             ...(tags.includes("老師留言") ? ["老師留言"] : [])];
         const sampleRows = allRows.map(r => Object.fromEntries(headers.map(h => [h, r[h] ?? "（請填寫）"])));
         const tsvContent = [
