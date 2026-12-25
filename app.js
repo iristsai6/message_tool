@@ -51,6 +51,8 @@ const defaultStandards = {
 };
 const classKey = (name) => String(name).replace(/\s/g, "").toUpperCase();
 const isLevelKey = (name) => /^\d{3}$/.test(classKey(name));
+// 在等級底下只顯示班別（250 SA → SA），存檔仍用完整名稱對 Excel
+const shortName = (name) => name.replace(/^\s*\d{3}\s*/, "") || name;
 const levelOf = (c) => Number((classKey(c).match(/\d{3}/) || [999])[0]);
 // 在群組管理手動增減的班級；只影響清單，不會動到班級進度的紀錄
 const CLASS_EDITS_KEY = 'app_class_edits';
@@ -2349,7 +2351,7 @@ function App() {
                                     <div key={key} className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                         <strong className="text-amber-400 w-12 shrink-0">{key}</strong>
                                         <span className="text-slate-400 shrink-0">({val.test}/{val.book}){extra && `・${extra}`}</span>
-                                        {members.map(c => <span key={c} className={`border px-1.5 py-0.5 rounded-md ${ownStandard(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownStandard(c) && `（${ownStandard(c).test}/${ownStandard(c).book}）`}</span>)}
+                                        {members.map(c => <span key={c} className={`border px-1.5 py-0.5 rounded-md ${ownStandard(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{shortName(c)}{ownStandard(c) && `（${ownStandard(c).test}/${ownStandard(c).book}）`}</span>)}
                                     </div>
                                 );
                             })}
@@ -3473,7 +3475,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                 <label className="block text-[11px] text-amber-400 font-semibold mb-1">班級代碼 (對應 Excel)</label>
                                 <input 
                                     type="text" 
-                                    placeholder={pickedLevel ? "班別，例如 TH、SA" : "例如: 300TU"} 
+                                    placeholder={pickedLevel ? "班別，例如 TH、SA" : "SA 或 300TU"} 
                                     className="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-amber-500"
                                     value={newClassName}
                                     onChange={(e) => handleRowName(e.target.value)}
@@ -3539,11 +3541,11 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                                             <span className="text-slate-400">班級:</span>
                                             {membersOf(grp.className).map(c => (
-                                                <span key={c} className={`border pl-1.5 py-0.5 rounded-md flex items-center ${ownGroup(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownGroup(c) && `（${ownGroup(c).test}/${ownGroup(c).book}）`}
+                                                <span key={c} className={`border pl-1.5 py-0.5 rounded-md flex items-center ${ownGroup(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{shortName(c)}{ownGroup(c) && `（${ownGroup(c).test}/${ownGroup(c).book}）`}
                                                     <button type="button" onClick={() => removeClass(c)} aria-label={`刪除班級 ${c}`} className={`px-1.5 hover:text-rose-200 ${ownGroup(c) ? "text-white" : "text-slate-500"}`}>×</button>
                                                 </span>
                                             ))}
-                                            <input value={classDraft[grp.className] || ""} placeholder={`如 ${grp.className} SA`} aria-label={`新增${grp.className}班級`}
+                                            <input value={classDraft[grp.className] || ""} placeholder="如 SA" aria-label={`新增${grp.className}班級`}
                                                 onChange={(e) => setClassDraft({ ...classDraft, [grp.className]: e.target.value })}
                                                 onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addClass(grp.className); } }}
                                                 className="w-20 bg-slate-800 border border-slate-600 rounded px-1.5 py-0.5 text-white" />
