@@ -3307,8 +3307,32 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
     const [tplNameInput, setTplNameInput] = useState(Object.keys(templates)[0] || "");
     const [tplContentInput, setTplContentInput] = useState(templates[Object.keys(templates)[0]] || "");
 
+    // 最上面那排打的代碼含等級（如 250 SA）時，對應到下面那張等級卡片
+    const levelCard = (name) => {
+        const level = (classKey(name).match(/\d{3}/) || [])[0];
+        return level && groupList.find(g => g.className === level);
+    };
+    const target = levelCard(newClassName);
+    const handleRowName = (value) => {
+        setNewClassName(value);
+        const next = levelCard(value);
+        if (next && next !== target) { setNewTestScore(String(next.test)); setNewBookScore(String(next.book)); }
+    };
+
     const handleAddGroup = () => {
         const cls = newClassName.trim().toUpperCase();
+        if (target) {
+            handleUpdateGroupField(target.id, 'test', newTestScore);
+            handleUpdateGroupField(target.id, 'book', newBookScore);
+            if (newGroupNote.trim()) handleUpdateGroupField(target.id, 'groupNote', `${target.className} 等級（${newGroupNote.trim()}）`);
+            if (classKey(cls) !== target.className) {
+                const name = cls.replace(/^(\d{3})\s*/, "$1 ");
+                setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)) }));
+            }
+            setNewClassName("");
+            setNewGroupNote("");
+            return;
+        }
         if (!cls) {
             alert("請輸入班級代碼（例如：300TU）！");
             return;
@@ -3414,7 +3438,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                     placeholder="例如: 300TU" 
                                     className="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-amber-500"
                                     value={newClassName}
-                                    onChange={(e) => setNewClassName(e.target.value)}
+                                    onChange={(e) => handleRowName(e.target.value)}
                                 />
                             </div>
                             <div className="w-full sm:w-1/3">
@@ -3450,9 +3474,11 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                 onClick={handleAddGroup}
                                 className="w-full sm:w-auto bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold px-3.5 py-1.5 rounded-lg text-sm flex items-center justify-center gap-1 whitespace-nowrap transition-colors"
                             >
-                                <PlusIcon size={16} /> 新增群組
+                                <PlusIcon size={16} /> {target ? `套用到 ${target.className}` : "新增群組"}
                             </button>
                         </div>
+
+                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：班級會放進這張卡片；分數如果改了，整個 {target.className} 等級一起改。按「儲存設定」才生效。</p>}
 
                         {/* 已建立的群組卡片清單 */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-1">
