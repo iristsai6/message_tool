@@ -2074,8 +2074,10 @@ function App() {
     ];
     const allClasses = applyClassEdits(baseClasses, classEdits);
     const leaveClasses = isLeaveTemplate ? allClasses : [];
-    const groupKeys = Object.keys(standards).sort((a, b) => levelOf(a) - levelOf(b));
-    const membersOf = (key) => isLevelKey(key) ? allClasses.filter(c => levelOf(c) === Number(key) && !standards[c]) : [];
+    const groupKeys = Object.keys(standards).filter(k => isLevelKey(k) || !standards[String(levelOf(k))]).sort((a, b) => levelOf(a) - levelOf(b));
+    const membersOf = (key) => isLevelKey(key) ? allClasses.filter(c => levelOf(c) === Number(key) && classKey(c) !== key) : [];
+    // 有自己標準的班級，在所屬等級那一列標出分數
+    const ownStandard = (c) => standards[Object.keys(standards).find(k => !isLevelKey(k) && classKey(k) === classKey(c))];
     const leaveReady = leaveClass.trim() && leaveDate && shortUrl;
     const leaveMessage = templateText
         .split("{日期}").join(formatLeaveDate(leaveDate) || "{日期}")
@@ -2347,7 +2349,7 @@ function App() {
                                     <div key={key} className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                         <strong className="text-amber-400 w-12 shrink-0">{key}</strong>
                                         <span className="text-slate-400 shrink-0">({val.test}/{val.book}){extra && `・${extra}`}</span>
-                                        {members.map(c => <span key={c} className="bg-slate-800 border border-slate-600 text-slate-200 px-1.5 py-0.5 rounded-md">{c}</span>)}
+                                        {members.map(c => <span key={c} className="bg-slate-800 border border-slate-600 text-slate-200 px-1.5 py-0.5 rounded-md">{c}{ownStandard(c) && <span className="text-amber-300">（{ownStandard(c).test}/{ownStandard(c).book}）</span>}</span>)}
                                     </div>
                                 );
                             })}
@@ -3277,7 +3279,8 @@ function SpotlightTourModal({ onClose, steps }) {
 function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveClasses, onClose, onSave }) {
     const [edits, setEdits] = useState(classEdits);
     const [classDraft, setClassDraft] = useState({});
-    const membersOf = (key) => isLevelKey(key) ? applyClassEdits(baseClasses, edits).filter(c => levelOf(c) === Number(key) && !standards[c]) : [];
+    const membersOf = (key) => isLevelKey(key) ? applyClassEdits([...baseClasses, ...groupList.filter(g => !isLevelKey(g.className)).map(g => g.className)], edits).filter(c => levelOf(c) === Number(key) && classKey(c) !== key) : [];
+    const ownGroup = (name) => groupList.find(g => !isLevelKey(g.className) && classKey(g.className) === classKey(name));
     const addClass = (level) => {
         let name = (classDraft[level] || "").trim().toUpperCase();
         if (!name) return;
@@ -3286,7 +3289,10 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
         setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)) }));
         setClassDraft({ ...classDraft, [level]: "" });
     };
-    const removeClass = (name) => setEdits(prev => ({ added: prev.added.filter(c => classKey(c) !== classKey(name)), removed: [...prev.removed, classKey(name)] }));
+    const removeClass = (name) => {
+        setEdits(prev => ({ added: prev.added.filter(c => classKey(c) !== classKey(name)), removed: [...prev.removed, classKey(name)] }));
+        setGroupList(prev => prev.filter(g => isLevelKey(g.className) || classKey(g.className) !== classKey(name)));
+    };
     const [groupList, setGroupList] = useState(() => 
         Object.entries(standards).map(([cls, val], idx) => ({
             id: Date.now() + idx,
@@ -3315,19 +3321,30 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
     const target = levelCard(newClassName);
     const handleRowName = (value) => {
         setNewClassName(value);
-        const next = levelCard(value);
-        if (next && next !== target) { setNewTestScore(String(next.test)); setNewBookScore(String(next.book)); }
+        const card = levelCard(value);
+        const source = card && (ownGroup(value) || card);
+        if (source) { setNewTestScore(String(source.test)); setNewBookScore(String(source.book)); }
     };
 
     const handleAddGroup = () => {
         const cls = newClassName.trim().toUpperCase();
         if (target) {
-            handleUpdateGroupField(target.id, 'test', newTestScore);
-            handleUpdateGroupField(target.id, 'book', newBookScore);
-            if (newGroupNote.trim()) handleUpdateGroupField(target.id, 'groupNote', `${target.className} 等級（${newGroupNote.trim()}）`);
-            if (classKey(cls) !== target.className) {
+            const note = newGroupNote.trim();
+            if (classKey(cls) === target.className) {
+                // 只打等級數字：修改這個等級的標準
+                handleUpdateGroupField(target.id, 'test', newTestScore);
+                handleUpdateGroupField(target.id, 'book', newBookScore);
+                if (note) handleUpdateGroupField(target.id, 'groupNote', `${target.className} 等級（${note}）`);
+            } else {
+                // 打班級代碼：分數跟等級不同時，只記在這一個班
                 const name = cls.replace(/^(\d{3})\s*/, "$1 ");
+                const test = parseFloat(newTestScore) || 0, book = parseFloat(newBookScore) || 0;
+                const differs = test !== Number(target.test) || book !== Number(target.book);
                 setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)) }));
+                setGroupList(prev => [
+                    ...prev.filter(g => isLevelKey(g.className) || classKey(g.className) !== classKey(name)),
+                    ...(differs ? [{ id: Date.now(), className: name, groupNote: note || `${name} 單獨標準`, test, book }] : [])
+                ]);
             }
             setNewClassName("");
             setNewGroupNote("");
@@ -3478,11 +3495,11 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                             </button>
                         </div>
 
-                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：班級會放進這張卡片；分數如果改了，整個 {target.className} 等級一起改。按「儲存設定」才生效。</p>}
+                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：打班級代碼時，改的分數只影響那一個班；只打 {target.className} 才會改整個等級。按「儲存設定」才生效。</p>}
 
                         {/* 已建立的群組卡片清單 */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-1">
-                            {groupList.map((grp) => (
+                            {groupList.filter(g => isLevelKey(g.className) || !levelCard(g.className)).map((grp) => (
                                 <div key={grp.id} className="bg-slate-900/60 border border-slate-700 rounded-xl p-3 flex flex-col gap-2 hover:border-slate-500 transition-colors">
                                     <div className="flex items-center justify-between gap-2">
                                         <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -3510,7 +3527,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                                             <span className="text-slate-400">班級:</span>
                                             {membersOf(grp.className).map(c => (
-                                                <span key={c} className="bg-slate-800 border border-slate-600 text-slate-200 pl-1.5 py-0.5 rounded-md flex items-center">{c}
+                                                <span key={c} className="bg-slate-800 border border-slate-600 text-slate-200 pl-1.5 py-0.5 rounded-md flex items-center">{c}{ownGroup(c) && <span className="text-amber-300">（{ownGroup(c).test}/{ownGroup(c).book}）</span>}
                                                     <button type="button" onClick={() => removeClass(c)} aria-label={`刪除班級 ${c}`} className="px-1.5 text-slate-500 hover:text-rose-400">×</button>
                                                 </span>
                                             ))}
