@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.1.3";
+const APP_VERSION = "v3.1.4";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -38,9 +38,27 @@ const FolderIcon = ({size=16, className=""}) => (<svg width={size} height={size}
 const CalendarIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>);
 
 // --- 預設資料 ---
+// 以等級為單位：「350TU」「CC_350TU」都套用 350 的標準；另外新增的完整班級名稱優先
 const defaultStandards = {
-    "150TH": { test: 85, book: 6, groupName: "150TH 班級群組" },
-    "200TH": { test: 80, book: 4, groupName: "200TH 班級群組" }
+    "W2B": { test: 80, book: 4, groupName: "W2B 等級（小說 4 本）" },
+    "TS": { test: 80, book: 3, groupName: "TS 等級" },
+    "100": { test: 90, book: 3, groupName: "100 等級" },
+    "150": { test: 90, book: 3.5, groupName: "150 等級（時事 L2）" },
+    "200": { test: 90, book: 4, groupName: "200 等級" },
+    "250": { test: 85, book: 4, groupName: "250 等級" },
+    "300": { test: 85, book: 5, groupName: "300 等級（時事 L3）" },
+    "350": { test: 85, book: 6, groupName: "350 等級" },
+    "400": { test: 85, book: 6, groupName: "400 等級" },
+    "450": { test: 90, book: 8, groupName: "450 等級" }
+};
+const classKey = (name) => String(name).replace(/\s/g, "").toUpperCase();
+const isLevelKey = (name) => /^(W2B|TS|\d{3})$/.test(classKey(name));
+const findStandard = (standards, className) => {
+    const cls = classKey(className);
+    const level = (cls.match(/W2B|\d{3}|(?<![A-Z])TS(?![A-Z])/) || [])[0];
+    const keys = Object.keys(standards);
+    const key = keys.find(k => classKey(k) === cls) || keys.find(k => classKey(k) === level);
+    return key ? standards[key] : {};
 };
 
 const defaultTemplates = {
@@ -1700,7 +1718,17 @@ function App() {
     useEffect(() => {
         const savedStandards = localStorage.getItem('app_standards');
         const savedTemplates = localStorage.getItem('app_templates');
-        if (savedStandards) setStandards(JSON.parse(savedStandards));
+        if (savedStandards) {
+            let parsed = JSON.parse(savedStandards);
+            // 一次性更新成各等級標準：沒改過的舊版 150TH／200TH 拿掉，自己新增或改過的保留
+            if (!localStorage.getItem('app_level_standards')) {
+                [["150TH", 85, 6], ["200TH", 80, 4]].forEach(([k, t, b]) => { if (parsed[k] && parsed[k].test === t && parsed[k].book === b) delete parsed[k]; });
+                parsed = { ...defaultStandards, ...parsed };
+                localStorage.setItem('app_standards', JSON.stringify(parsed));
+            }
+            setStandards(parsed);
+        }
+        localStorage.setItem('app_level_standards', 'true');
         if (savedTemplates) {
             const parsedTpls = JSON.parse(savedTemplates);
             if (parsedTpls["預設英文學習狀況回報"] === LEGACY_DEFAULT_TEMPLATE) {
@@ -1846,8 +1874,7 @@ function App() {
             const bookScore = parseFloat(rawBook) || 0.0;
 
             // 尋找對應的班級群組標準（不分大小寫匹配）
-            const matchedStdKey = Object.keys(standards).find(k => k.trim().toLowerCase() === studentClass.toLowerCase());
-            const clsStd = matchedStdKey ? standards[matchedStdKey] : {};
+            const clsStd = findStandard(standards, studentClass);
             const passTestScore = clsStd.test !== undefined ? clsStd.test : defT;
             const passBookScore = clsStd.book !== undefined ? clsStd.book : defB;
 
@@ -1931,7 +1958,7 @@ function App() {
 
     // 依班級群組區分顯示的篩選清單
     const availableClassGroups = useMemo(() => {
-        const set = new Set([...Object.keys(standards), ...results.map(r => r.studentClass)]);
+        const set = new Set([...Object.keys(standards).filter(k => !isLevelKey(k)), ...results.map(r => r.studentClass)]);
         return Array.from(set).filter(Boolean);
     }, [standards, results]);
 
@@ -2024,7 +2051,7 @@ function App() {
     const isLeaveTemplate = templateText.includes("{補課連結}");
     // 「150 TH」和「150TH」視為同一班，只留排程上的寫法
     const leaveClasses = isLeaveTemplate ? [...new Map([
-        ...Object.keys(standards),
+        ...Object.keys(standards).filter(k => !isLevelKey(k)),
         ...readJson(SCHEDULE_KEY, DEFAULT_SCHEDULE).map(r => r.name),
         ...readJson(EXTRA_KEY, []).flatMap(a => (a.schedule || []).map(r => r.name))
     ].map(c => [c.replace(/\s/g, "").toUpperCase(), c])).values()] : [];
@@ -2294,7 +2321,7 @@ function App() {
                             {Object.entries(standards).map(([cls, val]) => (
                                 <span key={cls} className="text-[11px] bg-slate-800 border border-slate-600 text-slate-300 px-2 py-0.5 rounded-md flex items-center gap-1">
                                     <strong className="text-amber-400">{cls}</strong>
-                                    <span className="text-slate-400">({val.test}/{val.book})</span>
+                                    <span className="text-slate-400">({val.test}/{val.book}){((val.groupName || "").match(/（(.+)）/) || [])[1] && `・${val.groupName.match(/（(.+)）/)[1]}`}</span>
                                 </span>
                             ))}
                             <button 
@@ -2675,7 +2702,7 @@ function HelpModal({ onClose }) {
         {
             cat: "訊息發送",
             q: "Q2：為什麼學生明明有成績，卻被誤判為「未達標」？",
-            a: "常見原因有兩個：1. Excel 中的 test_score 或讀本分數欄位留白、輸入全形數字或填入文字（如「缺考」），系統會防呆視為 0 分；2. Excel 的 class 班級名稱多打空白或大小寫不符（例如 150 TH 與設定的 150TH 不符），導致系統改套用「預設小考/小說分數」進行篩選。"
+            a: "常見原因有兩個：1. Excel 中的 test_score 或讀本分數欄位留白、輸入全形數字或填入文字（如「缺考」），系統會防呆視為 0 分；2. Excel 的 class 班級名稱裡沒有等級（W2B、TS、100～450），也沒有另外新增同名群組，系統會改套用「預設小考/小說分數」進行篩選。班級名稱含等級（如 350TU）會自動套用該等級標準。"
         },
         {
             cat: "訊息發送",

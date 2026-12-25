@@ -1,6 +1,6 @@
 # 🍎 [輔導小工具](https://iristsai6.github.io/message_tool/)
 
-![Version](https://img.shields.io/badge/version-3.1.3-amber)
+![Version](https://img.shields.io/badge/version-3.1.4-amber)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Desktop-slate)
 
@@ -23,6 +23,9 @@
 ---
 
 ## ✨ 核心特色與功能 
+
+*v3.1.4*（網頁版小幅更新）
+- 預設達標標準改成各等級（W2B、TS、100～450），班級名稱裡有等級就自動套用。
 
 *v3.1.3*（網頁版小幅更新）
 - 圖文教學與名單對照小提示加入查學號、查小說分數的示範圖；補上請假補課通知教學。
@@ -145,7 +148,7 @@
   - 點擊「複製訊息」後自動轉為 **「已傳送 ✔」** 綠色標記，避免漏發或重複發送
 
 - **💾 歷史紀錄與設定持久化**：
-  - 支援各班級標準自訂（例如：`150TH:85/6, 200TH:80/4`）
+  - 支援各班級標準自訂（例如：`150:90/3.5, 350:85/6`）
   - 內建歷史紀錄面板，可隨時回溯過去發送的訊息與套用模板
 
 - **🌐 雙端支援（純網頁版 + Python PyQt6 桌面版）**：
