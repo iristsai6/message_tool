@@ -24,3 +24,35 @@
 body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
 }
+
+/* 節日彩蛋 */
+.egg-snow{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.egg-snow i{position:absolute;top:-8px;border-radius:50%;background:#fff;opacity:.85;animation:egg-fall linear infinite}
+@keyframes egg-fall{from{transform:translate(0,0)}50%{transform:translate(14px,70px)}to{transform:translate(0,150px)}}
+.egg-strip{width:100%;height:64px;display:flex;align-items:flex-end;gap:6px;overflow:hidden;pointer-events:none}
+.egg-strip>*{flex-shrink:0}
+.egg-crackers{width:56px;height:52px}
+.egg-march{display:flex;align-items:flex-end;animation:egg-walk 5s ease-in-out infinite alternate}
+@keyframes egg-walk{from{transform:translateX(0)}to{transform:translateX(8px)}}
+.egg-wave{animation:egg-wave 1.3s ease-in-out infinite alternate}
+@keyframes egg-wave{from{transform:translateY(-6px)}to{transform:translateY(5px)}}
+.egg-hop{animation:egg-hop .7s ease-in-out infinite alternate}
+@keyframes egg-hop{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-8px) rotate(4deg)}}
+.egg-pop{animation:egg-pop 1.5s infinite}
+@keyframes egg-pop{0%,70%{opacity:1}75%,95%{opacity:.15}100%{opacity:1}}
+.egg-spark{animation:egg-spark .3s steps(2) infinite}
+@keyframes egg-spark{from{opacity:1}to{opacity:.2}}
+.egg-bite{fill:#000;opacity:0;animation:4s infinite}
+.egg-bite.b1{animation-name:egg-b1}.egg-bite.b2{animation-name:egg-b2}.egg-bite.b3{animation-name:egg-b3}.egg-bite.b4{animation-name:egg-b4}
+@keyframes egg-b1{0%,19%{opacity:0}20%,92%{opacity:1}93%,100%{opacity:0}}
+@keyframes egg-b2{0%,36%{opacity:0}37%,92%{opacity:1}93%,100%{opacity:0}}
+@keyframes egg-b3{0%,53%{opacity:0}54%,92%{opacity:1}93%,100%{opacity:0}}
+@keyframes egg-b4{0%,69%{opacity:0}70%,92%{opacity:1}93%,100%{opacity:0}}
+.egg-light{animation:egg-spark .8s steps(2) infinite alternate}
+.egg-string{width:100%;display:flex;justify-content:space-between;height:18px;border-top:2px solid #14532d;pointer-events:none;overflow:hidden}
+.egg-string i{width:7px;height:10px;flex-shrink:0;border-radius:40% 40% 50% 50%;margin-top:1px;box-shadow:0 0 8px 2px currentColor;animation:egg-glow 1.2s ease-in-out infinite}
+.egg-string i:nth-child(odd){margin-top:5px}
+@keyframes egg-glow{0%,100%{opacity:1}50%{opacity:.3}}
+.egg-merry b{text-shadow:0 0 6px currentColor}
+.egg-text{align-self:center;font-weight:700;font-size:13px;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.egg-snow{display:none}.egg-strip *,.egg-string i{animation:none!important}}
