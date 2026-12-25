@@ -3317,16 +3317,29 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
         const level = (classKey(name).match(/\d{3}/) || [])[0];
         return level && groupList.find(g => g.className === level);
     };
-    const target = levelCard(newClassName);
+    // 下拉選單先選等級，後面只打班別（TH、SA）就好
+    const [pickedLevel, setPickedLevel] = useState("");
+    const fullName = (level, code) => level && !/\d{3}/.test(code) ? `${level} ${code.trim()}`.trim() : code.trim();
+    const rowName = fullName(pickedLevel, newClassName);
+    const target = levelCard(rowName);
+    const fillScores = (name) => {
+        const card = levelCard(name);
+        const source = card && (ownGroup(name) || card);
+        if (source) { setNewTestScore(String(source.test)); setNewBookScore(String(source.book)); }
+    };
     const handleRowName = (value) => {
         setNewClassName(value);
-        const card = levelCard(value);
-        const source = card && (ownGroup(value) || card);
-        if (source) { setNewTestScore(String(source.test)); setNewBookScore(String(source.book)); }
+        fillScores(fullName(pickedLevel, value));
+    };
+    const handlePickLevel = (level) => {
+        const code = newClassName.replace(/^\s*\d{3}\s*/, "");
+        setPickedLevel(level);
+        setNewClassName(code);
+        fillScores(fullName(level, code));
     };
 
     const handleAddGroup = () => {
-        const cls = newClassName.trim().toUpperCase();
+        const cls = rowName.toUpperCase();
         if (target) {
             if (classKey(cls) === target.className) {
                 // 只打等級數字：修改這個等級的標準
@@ -3344,6 +3357,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                 ]);
             }
             setNewClassName("");
+            if (classKey(cls) !== target.className) { setNewTestScore(String(target.test)); setNewBookScore(String(target.book)); }
             return;
         }
         if (!cls) {
@@ -3443,11 +3457,19 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
 
                         {/* 新增群組列 */}
                         <div className="bg-slate-900/90 border border-amber-500/30 rounded-xl p-3 flex flex-col sm:flex-row gap-2 items-end">
+                            <div className="w-full sm:w-auto">
+                                <label className="block text-[11px] text-amber-400 font-semibold mb-1">等級</label>
+                                <select aria-label="選擇等級" value={target ? target.className : ""} onChange={(e) => handlePickLevel(e.target.value)}
+                                    className="w-full bg-slate-800 border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500">
+                                    <option value="">選等級</option>
+                                    {groupList.filter(g => isLevelKey(g.className)).map(g => <option key={g.id} value={g.className}>{g.className}</option>)}
+                                </select>
+                            </div>
                             <div className="w-full sm:w-1/4">
                                 <label className="block text-[11px] text-amber-400 font-semibold mb-1">班級代碼 (對應 Excel)</label>
                                 <input 
                                     type="text" 
-                                    placeholder="例如: 300TU" 
+                                    placeholder={pickedLevel ? "班別，例如 TH、SA" : "例如: 300TU"} 
                                     className="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-amber-500"
                                     value={newClassName}
                                     onChange={(e) => handleRowName(e.target.value)}
@@ -3480,7 +3502,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                             </button>
                         </div>
 
-                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：打班級代碼時，改的分數只影響那一個班；只打 {target.className} 才會改整個等級。按「儲存設定」才生效。</p>}
+                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：打了班別（如 TH）時，改的分數只影響那一個班；班級代碼留空才會改整個等級。按「儲存設定」才生效。</p>}
                         <p className="text-xs text-slate-400"><span className="inline-block w-3 h-3 rounded-sm bg-fuchsia-600 align-[-1px] mr-1"></span>紫紅底色：標準和等級預設不同的班級（括號是小考／小說）。</p>
 
                         {/* 已建立的群組卡片清單 */}
