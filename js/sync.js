@@ -125,11 +125,45 @@ function useSharedProgress() {
     return { data, change, config, connect, status, refresh: () => flush(true) };
 }
 
+// 內容同 gas/README.md，改一邊要記得改另一邊
+function SyncSteps({ onClose }) {
+    const code = "text-amber-300";
+    return (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
+            <div role="dialog" aria-label="同步設定步驟" onClick={(e) => e.stopPropagation()} className="bg-slate-800 border border-slate-600 rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col">
+                <div className="flex items-center justify-between p-4 border-b border-slate-700">
+                    <h3 className="font-bold text-slate-100">班級進度跨電腦同步：設定步驟</h3>
+                    <button type="button" onClick={onClose} aria-label="關閉" className="text-slate-400 hover:text-white"><XIcon size={20} /></button>
+                </div>
+                <div className="p-4 overflow-y-auto custom-scrollbar flex flex-col gap-3 text-sm text-slate-300 leading-relaxed">
+                    <p>只同步班級排程、完成打勾與資料發放狀態。學生姓名、成績、帳號都不會上傳。</p>
+                    <ol className="list-decimal pl-5 flex flex-col gap-2">
+                        <li>用你的 Google 帳號開一份新的試算表。</li>
+                        <li>點「擴充功能」→「Apps Script」，把編輯器裡原本的內容清掉，貼上 <a href="https://github.com/iristsai6/message_tool/blob/main/gas/Code.gs" target="_blank" rel="noreferrer" className="text-sky-300 underline">Code.gs</a> 全部內容，按儲存。</li>
+                        <li>左側齒輪「專案設定」→「指令碼屬性」→ 新增屬性：名稱 <code className={code}>SYNC_PASSWORD</code>，值是你自訂的密碼（至少 8 碼，不要用其他網站的密碼）。</li>
+                        <li>右上角「部署」→「新增部署作業」→ 類型選「網頁應用程式」。
+                            <ul className="list-disc pl-5"><li>執行身分：我</li><li>誰可以存取：所有人</li></ul>
+                        </li>
+                        <li>按「部署」並完成授權，複製「網頁應用程式網址」（結尾是 <code className={code}>/exec</code>）。</li>
+                        <li>打開小工具 →「班級進度」→「同步設定」，貼上網址、輸入密碼，按「連線」。</li>
+                    </ol>
+                    <p><b className="text-slate-100">第一台請用資料最正確的那台電腦。</b>第一台會把它的資料上傳；之後連線的電腦會改用雲端資料。</p>
+                    <ul className="list-disc pl-5">
+                        <li>網址和密碼不要外傳，拿到的人可以看和改進度。</li>
+                        <li>之後修改 <code className={code}>Code.gs</code>，要到「部署」→「管理部署作業」→ 編輯 → 版本選「新版本」，網址才會套用新程式。</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 function SyncPanel({ config, status, onConnect, onRefresh }) {
     const [open, setOpen] = useState(false);
     const [url, setUrl] = useState(config ? config.url : "");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
+    const [showSteps, setShowSteps] = useState(false);
 
     const submit = (e) => {
         e.preventDefault();
@@ -159,9 +193,12 @@ function SyncPanel({ config, status, onConnect, onRefresh }) {
                     <button type="submit" className="bg-amber-500 text-slate-900 font-bold rounded px-3 py-1">連線</button>
                     {config && <button type="button" onClick={() => { onConnect(null); setOpen(false); }} className="text-rose-400">停止同步</button>}
                     {error && <p className="w-full text-rose-300">{error}</p>}
-                    <p className="w-full text-xs text-slate-400">雲端已有資料時，連線後這台電腦會改用雲端資料。設定步驟見 gas/README.md。</p>
+                    <p className="w-full text-xs text-slate-400">雲端已有資料時，連線後這台電腦會改用雲端資料。
+                        <button type="button" onClick={() => setShowSteps(true)} className="ml-2 inline-flex items-center gap-1 text-xs font-bold text-amber-300 border border-amber-500/40 rounded px-2 py-1 hover:bg-amber-500/10"><HelpIcon size={12} />設定步驟</button>
+                    </p>
                 </form>
             )}
+            {showSteps && <SyncSteps onClose={() => setShowSteps(false)} />}
         </div>
     );
 }
