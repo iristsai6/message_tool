@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.0.6";
+const APP_VERSION = "v3.0.7";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -593,35 +593,32 @@ function NewScheduleForm({ onAdd }) {
     );
 }
 
-function ScheduleSection({ plan, rows, classOptions, open, onToggle, onChange, onRename, onAdd, onArchive, history }) {
-    const [panel, setPanel] = useState(null); // "new" | "edit" | "history"
-    const tool = (key, id, icon, label) => (
-        <button type="button" id={id} aria-expanded={panel === key} onClick={() => setPanel(panel === key ? null : key)}
-            className={`${TOOL_BUTTON} ${panel === key ? "bg-amber-500 text-slate-900 font-bold" : "bg-slate-700 hover:bg-slate-600"}`}>
-            {icon}{label}
-        </button>
-    );
+function ScheduleSection({ plan, rows, classOptions, open, onToggle, onChange, onRename, onArchive }) {
+    const [editing, setEditing] = useState(false);
     return (
         <section className="flex flex-col gap-3 border border-slate-700 rounded-xl p-2">
-            <button type="button" onClick={onToggle} aria-expanded={open} className="flex items-center gap-1.5 text-left font-bold text-amber-400 px-2 py-1">
-                {open ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
-                {plan.title}
-                <span className="ml-1 text-xs font-normal text-slate-400">{rows.length} 個班</span>
-            </button>
+            <div className="flex items-center gap-2">
+                <button type="button" onClick={onToggle} aria-expanded={open} className="flex flex-1 items-center gap-1.5 text-left font-bold text-amber-400 px-2 py-1">
+                    {open ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
+                    {plan.title}
+                    <span className="ml-1 text-xs font-normal text-slate-400">{rows.length} 個班</span>
+                </button>
+                {open && (
+                    <React.Fragment>
+                        <button type="button" id="tour-step-plan" title="自訂排程內容" aria-label="自訂排程內容" aria-expanded={editing} onClick={() => setEditing(!editing)}
+                            className={`rounded p-2 ${editing ? "bg-amber-500 text-slate-900" : "bg-slate-700 hover:bg-slate-600"}`}>
+                            <EditIcon size={16} />
+                        </button>
+                        <span id="tour-step-archive">
+                            <ConfirmButton label={<span title="封存排程" aria-label="封存排程" className="inline-flex p-1"><ArchiveIcon size={16} /></span>} confirmLabel="確定封存" onConfirm={onArchive} />
+                        </span>
+                    </React.Fragment>
+                )}
+            </div>
             {open && (
                 <React.Fragment>
+                    {editing && <PlanEditor plan={plan} rows={rows} onChange={onChange} />}
                     <ScheduleChart plan={plan} rows={rows} classOptions={classOptions} onChange={(fn) => onChange(d => ({ ...d, schedule: fn(d.schedule) }))} onRename={onRename} />
-                    <div className="flex flex-wrap items-center gap-2">
-                        {tool("new", "tour-step-new-schedule", <PlusIcon size={14} />, "新增排程")}
-                        {tool("edit", "tour-step-plan", <EditIcon size={14} />, "自訂排程內容")}
-                        {tool("history", "tour-step-progress-history", <HistoryIcon size={14} />, "排程紀錄")}
-                        <span id="tour-step-archive" className="ml-auto">
-                            <ConfirmButton label={<span className="inline-flex items-center gap-1"><ArchiveIcon size={14} />封存排程</span>} confirmLabel="確定封存" onConfirm={onArchive} />
-                        </span>
-                    </div>
-                    {panel === "new" && <NewScheduleForm onAdd={(name) => { onAdd(name); setPanel(null); }} />}
-                    {panel === "edit" && <PlanEditor plan={plan} rows={rows} onChange={onChange} />}
-                    {panel === "history" && history}
                 </React.Fragment>
             )}
         </section>
@@ -630,14 +627,11 @@ function ScheduleSection({ plan, rows, classOptions, open, onToggle, onChange, o
 
 // 封存的排程：資料原封不動，可查看、取消封存
 function ArchivedList({ items, onUnarchive, onDelete }) {
-    const [open, setOpen] = useState(false);
     const [viewing, setViewing] = useState(null);
     return (
         <div className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex flex-col gap-2 text-sm">
-            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={`self-start bg-slate-700 hover:bg-slate-600 ${TOOL_BUTTON}`}>
-                <ArchiveIcon size={14} />已封存的排程（{items.length}）
-            </button>
-            {open && items.map(({ id, plan, schedule }) => (
+            {items.length === 0 && <p className="text-slate-500">還沒有封存的排程。</p>}
+            {items.map(({ id, plan, schedule }) => (
                 <div key={id} className="border-t border-slate-700 pt-2 flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-3">
                         <span className="font-bold text-slate-200">{plan.title}</span>
@@ -665,6 +659,8 @@ function ProgressTab() {
     const changeMaterials = (fn) => change(d => ({ ...d, materials: fn(d.materials) }));
     const [collapsed, setCollapsed] = useState(() => readJson(COLLAPSED_KEY, []));
     const [showMaterialHistory, setShowMaterialHistory] = useState(false);
+    const [panel, setPanel] = useState(null); // 活動排程標題列："new" | "history" | "archive"
+    const [historyId, setHistoryId] = useState(null);
     const toggle = (id) => {
         const next = collapsed.includes(id) ? collapsed.filter(c => c !== id) : [...collapsed, id];
         localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
@@ -712,19 +708,46 @@ function ProgressTab() {
         return found ? { plan: found.plan, schedule: found.schedule } : null;
     };
     const restoreSchedule = (id) => (view) => changeOne(id)(a => ({ ...a, plan: { ...view.plan, archived: false }, schedule: view.schedule }));
+    const historyTarget = active.find(a => a.id === historyId) || active[0];
+    const headerButton = (key, id, icon, label) => (
+        <button type="button" id={id} title={label} aria-label={label} aria-expanded={panel === key} onClick={() => setPanel(panel === key ? null : key)}
+            className={`rounded p-2 ${panel === key ? "bg-amber-500 text-slate-900" : "bg-slate-700 hover:bg-slate-600"}`}>
+            {icon}
+        </button>
+    );
     const classes = [...new Set(active.flatMap(a => a.schedule.map(r => r.name)))];
     // 打勾清單：預設班級，加上任何排程裡出現過的班級
     const classOptions = [...new Set([...DEFAULT_SCHEDULE.map(r => r.name), ...all.flatMap(a => a.schedule.map(r => r.name))])];
     return (
         <div className="flex flex-col gap-4 w-full">
             <SyncPanel config={config} status={status} onConnect={connect} onRefresh={refresh} />
+            <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-bold text-slate-200 mr-1">活動排程</h2>
+                {headerButton("new", "tour-step-new-schedule", <PlusIcon size={16} />, "新增排程")}
+                {headerButton("history", "tour-step-progress-history", <HistoryIcon size={16} />, "排程紀錄")}
+                {headerButton("archive", undefined, <ArchiveIcon size={16} />, "已封存的排程")}
+            </div>
+            {(panel === "new" || active.length === 0) && <NewScheduleForm onAdd={(name) => { addSchedule(name); setPanel(null); }} />}
+            {panel === "history" && historyTarget && (
+                <div className="flex flex-col gap-2">
+                    {active.length > 1 && (
+                        <div className="flex flex-wrap gap-2 text-sm">
+                            {active.map(a => (
+                                <button key={a.id} type="button" aria-pressed={a.id === historyTarget.id} onClick={() => setHistoryId(a.id)}
+                                    className={`${TOOL_BUTTON} ${a.id === historyTarget.id ? "bg-amber-500 text-slate-900 font-bold" : "bg-slate-700 hover:bg-slate-600"}`}>
+                                    {a.plan.title}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    <HistoryPanel key={historyTarget.id} data={data} pick={pickSchedule(historyTarget.id)} onRestore={restoreSchedule(historyTarget.id)} />
+                </div>
+            )}
+            {panel === "archive" && <ArchivedList items={archived} onUnarchive={(id) => setArchived(id, false)} onDelete={removeSchedule} />}
             {active.map(a => (
                 <ScheduleSection key={a.id} plan={a.plan} rows={a.schedule} classOptions={classOptions} open={!collapsed.includes(a.id)} onToggle={() => toggle(a.id)}
-                    onChange={changeOne(a.id)} onRename={renameClass(a.id)} onAdd={addSchedule} onArchive={() => setArchived(a.id, true)}
-                    history={<HistoryPanel data={data} pick={pickSchedule(a.id)} onRestore={restoreSchedule(a.id)} />} />
+                    onChange={changeOne(a.id)} onRename={renameClass(a.id)} onArchive={() => setArchived(a.id, true)} />
             ))}
-            {active.length === 0 && <NewScheduleForm onAdd={addSchedule} />}
-            {archived.length > 0 && <ArchivedList items={archived} onUnarchive={(id) => setArchived(id, false)} onDelete={removeSchedule} />}
             <div className="flex flex-wrap items-center gap-3">
                 <h2 className="font-bold text-slate-200">資料發放與回收</h2>
                 <button type="button" aria-expanded={showMaterialHistory} onClick={() => setShowMaterialHistory(!showMaterialHistory)} className={`bg-slate-700 hover:bg-slate-600 ${TOOL_BUTTON}`}>
@@ -2442,12 +2465,12 @@ function HelpModal({ onClose }) {
         {
             cat: "班級進度",
             q: "Q10：班級排程改錯或刪錯了，可以救回來嗎？",
-            a: "可以。在該排程按「排程紀錄」，找到要的版本按「還原」再確認，只會改回那一個排程。資料發放另有「發放紀錄」。最多保留 30 筆，只存在這台電腦。"
+            a: "可以。按「活動排程」旁的時鐘圖示，選排程，找到要的版本按「還原」再確認，只會改回那一個排程。資料發放另有「發放紀錄」。最多保留 30 筆，只存在這台電腦。"
         },
         {
             cat: "班級進度",
             q: "Q11：有另一個活動，可以分開排嗎？",
-            a: "可以。按任一排程下方的「新增排程」，每個排程有自己的班級、分組和每週內容。點標題可收合；結束的按「封存排程」，資料會保留，可在頁面下方查看或取消封存。"
+            a: "可以。按「活動排程」旁的加號，每個排程有自己的班級、分組和每週內容。點標題可收合；結束的按排程右邊的封存盒圖示；資料會保留，按「活動排程」旁的封存盒圖示可查看或取消封存。"
         },
         {
             cat: "班級進度",
@@ -2552,7 +2575,7 @@ function HelpModal({ onClose }) {
                         <h3 className="font-bold text-amber-400 text-sm flex items-center gap-1.5"><CompassIcon size={14} />操作說明：三個分頁怎麼用</h3>
                         {[
                             ["訊息發送", ["按「輸出Excel 範本」，照欄位填好成績後上傳。", "選月份、訊息內容和篩選條件，必要時填署名。", "在右邊按「複製訊息」逐一傳給家長，傳過的會標記「已傳送」。"]],
-                            ["班級進度", ["每完成一週就點色塊打勾；打勾就能一次新增多班，也可修改排程內容。", "按「新增排程」可另外開一套；點排程標題可收合，結束的按「封存排程」。", "「資料發放與回收」記錄各班回條、傳單的狀態。", "要跨電腦看同一份進度時，再開啟同步。"]],
+                            ["班級進度", ["每完成一週就點色塊打勾；打勾就能一次新增多班，也可修改排程內容。", "「活動排程」旁的加號可另開一套；點排程標題可收合，結束的按右邊封存盒圖示。", "「資料發放與回收」記錄各班回條、傳單的狀態。", "要跨電腦看同一份進度時，再開啟同步。"]],
                             ["名單對照", ["放入實際名單和資料庫名單。", "先看「有問題」的學生，查學號、在「修正後」欄修改或新增學生。", "按「匯出 Excel」，要回頭修改就用下方歷史紀錄的「載回修改」。"]]
                         ].map(([tab, steps]) => (
                             <div key={tab}>
@@ -2625,6 +2648,8 @@ function HelpModal({ onClose }) {
                         <p>• <b>讀本分數</b>：請命名為對應月份格式，例如 <code className="text-amber-300">BookScore(11)</code>（模板內請寫 <code className="text-amber-300">{"{BookScore}"}</code>）</p>
                     </div>
 
+                    <img src="meme.jpg" alt="在家窮的好好的，非要出來打工，這下好了，又窮又苦又累" loading="lazy" className="w-full max-w-xs self-center shrink-0 rounded-xl" />
+
                 </div>
 
                 {/* 底部關閉按鈕 */}
@@ -2661,18 +2686,18 @@ const PROGRESS_TOUR_STEPS = [
     },
     {
         targetId: "tour-step-plan", icon: <EditIcon size={22} className="text-amber-400" />, title: "第四步：自訂排程內容",
-        desc: "按「自訂排程內容」可以改排程名稱、期限和每週工作，也能加減週數、新增或刪除分組、把班級移到別組。班級名稱直接在排程左邊點了改。",
+        desc: "按排程名稱右邊的鉛筆圖示，可以改排程名稱、期限和每週工作，也能加減週數、新增或刪除分組、把班級移到別組。班級名稱直接在排程左邊點了改。",
         tip: "輸入完點其他地方就會儲存。"
     },
     {
         targetId: "tour-step-progress-history", icon: <HistoryIcon size={22} className="text-amber-400" />, title: "第五步：排程紀錄",
-        desc: "修改前的版本會自動保留，也可以加備註手動儲存。按「還原」再確認，就回到那個版本。",
+        desc: "按「活動排程」旁的時鐘圖示。修改前的版本會自動保留，也可以加備註手動儲存。按「還原」再確認，就回到那個版本。",
         tip: "紀錄最多 30 筆，只存在這台電腦。"
     },
     {
         targetId: "tour-step-archive", icon: <ArchiveIcon size={22} className="text-amber-400" />, title: "第六步：新增與封存排程",
-        desc: "另一個活動按「新增排程」。結束的活動按「封存排程」收起來，紀錄都會保留，之後可以查看或取消封存。",
-        tip: "封存的排程放在頁面下方。"
+        desc: "另一個活動按「活動排程」旁的加號。結束的活動按排程右邊的封存盒圖示收起來，紀錄都會保留。",
+        tip: "封存的排程按「活動排程」旁的封存盒圖示，可以查看或取消封存。"
     },
     {
         targetId: "tour-step-add-material", icon: <FileIcon size={22} className="text-amber-400" />, title: "第七步：新增要發的資料",
