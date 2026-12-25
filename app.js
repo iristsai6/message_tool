@@ -386,6 +386,9 @@ function App() {
     const inBranch = (cls) => !activeBranch || branchOf(cls, classEdits) === activeBranch;
     const branchResults = results.filter(r => inBranch(r.studentClass));
 
+    // 下面選了班級，請假補課通知的班級也一起帶入（通知那邊仍可另外改）
+    useEffect(() => { if (todayClass) setLeaveClass(todayClass); }, [todayClass]);
+
     // 選了今天帶的班級，下面的小考／小說標準自動帶入
     useEffect(() => {
         if (!todayClass) return;
@@ -651,7 +654,7 @@ function App() {
             <nav className="flex flex-wrap items-center gap-2 mb-4">
                 {page === "messages" && (
                     <select aria-label="選擇分校" value={activeBranch}
-                        onChange={(e) => { if (e.target.value === "__manage") { setShowSettings(true); return; } setBranchFilter(e.target.value); setSelectedClassFilter("ALL"); setLeaveClass(""); }}
+                        onChange={(e) => { if (e.target.value === "__manage") { setShowSettings(true); return; } setBranchFilter(e.target.value); setSelectedClassFilter("ALL"); setLeaveClass(""); setTodayClass(""); }}
                         className="bg-slate-800 border border-amber-500/40 rounded-lg px-3 py-2 text-sm font-bold text-amber-400 outline-none focus:border-amber-500">
                         <option value="">全部分校</option>
                         {branchList.map(n => <option key={n} value={n}>{n}</option>)}
