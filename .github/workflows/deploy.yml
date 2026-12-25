@@ -25,7 +25,7 @@ jobs:
       # 每次部署在檔名後加上版本戳記，瀏覽器就不會沿用舊的暫存檔
       - name: Cache bust assets
         run: |
-          sed -i "s#src=\"app.js\"#src=\"app.js?v=${GITHUB_SHA::7}\"#; s#href=\"style.css\"#href=\"style.css?v=${GITHUB_SHA::7}\"#" index.html
+          sed -i "s#src=\"\([^\":]*\.js\)\"#src=\"\1?v=${GITHUB_SHA::7}\"#; s#href=\"style.css\"#href=\"style.css?v=${GITHUB_SHA::7}\"#" index.html
           grep -q 'app.js?v=' index.html
 
       - name: Setup Pages
