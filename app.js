@@ -24,6 +24,7 @@ function App() {
     const [results, setResults] = useState([]);
     
     const [showSettings, setShowSettings] = useState(false);
+    const [showTemplates, setShowTemplates] = useState(false);
     const [showHistory, setShowHistory] = useState(false);
     const [showHelpModal, setShowHelpModal] = useState(false);
     const [showTour, setShowTour] = useState(false);
@@ -680,9 +681,9 @@ function App() {
                     <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-2">
                             <label className="font-bold text-slate-300">選一則訊息，可直接修改文字</label>
-                            <button type="button" onClick={() => setShowSettings("templates")}
-                                className="shrink-0 flex items-center gap-1 text-xs font-bold text-amber-300 border border-amber-500/40 rounded px-2 py-1 hover:bg-amber-500/10">
-                                <EditIcon size={12} />管理模板
+                            <button type="button" onClick={() => setShowTemplates(true)}
+                                className="shrink-0 text-xs flex items-center gap-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 border border-amber-500/40 px-2.5 py-1 rounded-lg font-semibold transition-colors">
+                                <FileIcon size={14} /> 管理模板
                             </button>
                         </div>
                         <select 
@@ -778,7 +779,7 @@ function App() {
                                 onClick={() => setShowSettings(true)}
                                 className="text-xs flex items-center gap-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 border border-amber-500/40 px-2.5 py-1 rounded-lg font-semibold transition-colors"
                             >
-                                <FolderPlusIcon size={14} /> 群組與模板管理
+                                <FolderPlusIcon size={14} /> 班級群組管理
                             </button>
                         </div>
 
@@ -1134,20 +1135,34 @@ function App() {
             </div>
 
             {/* 設定 Modal */}
+            {showTemplates && (
+                <TemplateModal
+                    templates={templates}
+                    startTemplate={currentTemplateName}
+                    onClose={() => setShowTemplates(false)}
+                    onSave={(newTpls, picked) => {
+                        setTemplates(newTpls);
+                        localStorage.setItem('app_templates', JSON.stringify(newTpls));
+                        // 剛改好的那一則直接套用到訊息框
+                        const name = newTpls[picked] !== undefined ? picked : Object.keys(newTpls)[0];
+                        if (name !== currentTemplateName || newTpls[name] !== templates[name]) {
+                            setCurrentTemplateName(name);
+                            setTemplateText(newTpls[name]);
+                        }
+                        setShowTemplates(false);
+                    }}
+                />
+            )}
             {showSettings && (
                 <SettingsModal 
-                    startTemplate={showSettings === "templates" ? currentTemplateName : null}
                     baseClasses={baseClasses}
                     classEdits={classEdits}
                     onSaveClasses={(next) => { setClassEdits(next); localStorage.setItem(CLASS_EDITS_KEY, JSON.stringify(next)); }}
                     standards={standards} 
-                    templates={templates} 
                     onClose={() => setShowSettings(false)} 
-                    onSave={(newStds, newTpls) => {
+                    onSave={(newStds) => {
                         setStandards(newStds);
-                        setTemplates(newTpls);
                         localStorage.setItem('app_standards', JSON.stringify(newStds));
-                        localStorage.setItem('app_templates', JSON.stringify(newTpls));
                         setShowSettings(false);
                     }}
                 />

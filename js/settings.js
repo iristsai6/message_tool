@@ -1,6 +1,6 @@
-// 系統設定與班級群組、歷史紀錄彈窗
+// 班級群組管理、歷史紀錄彈窗
 // --- 設定對話框組件 ---
-function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveClasses, onClose, onSave, startTemplate }) {
+function SettingsModal({ standards, baseClasses, classEdits, onSaveClasses, onClose, onSave }) {
     const [edits, setEdits] = useState(classEdits);
     const [classDraft, setClassDraft] = useState({});
     const membersOf = (key) => isLevelKey(key) ? applyClassEdits([...baseClasses, ...groupList.filter(g => !isLevelKey(g.className)).map(g => g.className)], edits).filter(c => levelIn(c, edits.levels) === Number(key) && classKey(c) !== key) : [];
@@ -30,13 +30,6 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
     const [newTestScore, setNewTestScore] = useState("85");
     const [newBookScore, setNewBookScore] = useState("6");
 
-    const [localTpls, setLocalTpls] = useState(templates);
-    const firstTpl = templates[startTemplate] !== undefined ? startTemplate : Object.keys(templates)[0] || "";
-    const [selectedTpl, setSelectedTpl] = useState(firstTpl);
-    const [tplNameInput, setTplNameInput] = useState(firstTpl);
-    // 從「管理模板」進來的，直接捲到訊息模板管理區
-    useEffect(() => { if (startTemplate) document.getElementById("tpl-manager")?.scrollIntoView({ block: "center" }); }, []);
-    const [tplContentInput, setTplContentInput] = useState(templates[firstTpl] || "");
 
     // 最上面那排打的代碼含等級（如 250 SA）時，對應到下面那張等級卡片
     const levelCard = (name) => {
@@ -148,32 +141,6 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
         setGroupList(prev => prev.filter(g => g.id !== id));
     };
 
-    const handleSelectTpl = (name) => {
-        setSelectedTpl(name);
-        setTplNameInput(name);
-        setTplContentInput(localTpls[name] || "");
-    };
-
-    const handleAddUpdate = () => {
-        const name = tplNameInput.trim();
-        if (!name) return alert("模板名稱不可為空！");
-        setLocalTpls(prev => ({ ...prev, [name]: tplContentInput }));
-        setSelectedTpl(name);
-        alert(`模板「${name}」已暫存！記得點擊最下方「儲存設定」。`);
-    };
-
-    const handleDelete = () => {
-        if (!selectedTpl) return;
-        if (Object.keys(localTpls).length <= 1) return alert("至少需要保留一個模板！");
-        
-        const newTpls = { ...localTpls };
-        delete newTpls[selectedTpl];
-        setLocalTpls(newTpls);
-        
-        const firstKey = Object.keys(newTpls)[0];
-        handleSelectTpl(firstKey);
-    };
-
     const handleSaveAll = () => {
         const formattedStandards = {};
         groupList.forEach(g => {
@@ -187,7 +154,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
             }
         });
         onSaveClasses(edits);
-        onSave(formattedStandards, localTpls);
+        onSave(formattedStandards);
     };
 
     return (
@@ -195,7 +162,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
             <div className="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-3xl flex flex-col overflow-hidden shadow-2xl">
                 <div className="p-5 border-b border-slate-700 flex justify-between items-center bg-slate-800/80">
                     <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                        <SettingsIcon size={20} className="text-amber-400"/> 系統設定與班級群組管理
+                        <SettingsIcon size={20} className="text-amber-400"/> 班級群組管理
                     </h2>
                     <button onClick={onClose} className="text-slate-400 hover:text-white"><XIcon size={24} /></button>
                 </div>
@@ -344,42 +311,6 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                     </div>
                                 </div>
                             ))}
-                        </div>
-                    </div>
-
-                    <hr className="border-slate-700"/>
-
-                    {/* 📝 訊息模板管理區 */}
-                    <div id="tpl-manager" className="flex flex-col gap-3">
-                        <label className="flex items-center gap-2 font-bold text-slate-200"><EditIcon size={15} />訊息模板管理區：</label>
-                        <div className="flex flex-col md:flex-row gap-4 h-auto md:h-64">
-                            <div className="w-full md:w-1/3 h-32 md:h-auto border border-slate-700 rounded-lg overflow-y-auto custom-scrollbar bg-slate-900/50 p-2">
-                                {Object.keys(localTpls).map(name => (
-                                    <div 
-                                        key={name} 
-                                        onClick={() => handleSelectTpl(name)}
-                                        className={`p-2 rounded cursor-pointer text-sm mb-1 truncate ${selectedTpl === name ? 'bg-amber-500 text-slate-900 font-bold' : 'hover:bg-slate-700 text-slate-300'}`}
-                                    >
-                                        {name}
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="w-full md:w-2/3 flex flex-col gap-2 mt-4 md:mt-0">
-                                <input 
-                                    type="text" placeholder="新模板名稱" 
-                                    className="bg-slate-900 border border-slate-600 rounded-lg p-2 text-slate-200 text-sm outline-none focus:border-amber-500"
-                                    value={tplNameInput} onChange={e => setTplNameInput(e.target.value)}
-                                />
-                                <textarea 
-                                    placeholder="在此輸入模板內容..." 
-                                    className="flex-1 min-h-[120px] bg-slate-900 border border-slate-600 rounded-lg p-3 text-slate-200 text-sm resize-none outline-none focus:border-amber-500 custom-scrollbar"
-                                    value={tplContentInput} onChange={e => setTplContentInput(e.target.value)}
-                                />
-                                <div className="flex gap-2 mt-1">
-                                    <button onClick={handleAddUpdate} className="flex-1 bg-slate-700 hover:bg-slate-600 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-1 transition-colors"><PlusIcon size={16}/> 新增/更新</button>
-                                    <button onClick={handleDelete} className="flex-1 bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/30 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-1 transition-colors"><TrashIcon size={16}/> 刪除</button>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 </div>

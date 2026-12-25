@@ -239,7 +239,7 @@ function HelpModal({ onClose }) {
                         <h3 className="font-bold text-amber-400 text-sm flex items-center gap-1.5"><ChartIcon size={14} />Excel 欄位對照與功能說明</h3>
                         <p>• <b>學號/項次</b>：請命名為 <code className="text-amber-300">studentMec</code></p>
                         <p>• <b>姓名欄位</b>：請命名為 <code className="text-amber-300">studentName</code>（英文名可選填 <code className="text-amber-300">englishName</code>）</p>
-                        <p>• <b>班級欄位</b>：請命名為 <code className="text-amber-300">class</code>（需與「群組與模板管理」設定的班級群組名稱一致）</p>
+                        <p>• <b>班級欄位</b>：請命名為 <code className="text-amber-300">class</code>（需與「班級群組管理」設定的班級群組名稱一致）</p>
                         <p>• <b>小考成績</b>：請命名為 <code className="text-amber-300">test_score</code>（模板變數 <code className="text-amber-300">{"{test_score}"}</code>）</p>
                         <p>• <b>讀本分數</b>：請命名為對應月份格式，例如 <code className="text-amber-300">BookScore(11)</code>（模板內請寫 <code className="text-amber-300">{"{BookScore}"}</code>）</p>
                     </div>
