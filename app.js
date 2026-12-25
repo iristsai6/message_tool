@@ -3341,23 +3341,22 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
     const handleAddGroup = () => {
         const cls = rowName.toUpperCase();
         if (target) {
+            // 最上面這排只改單一班，沒打班別就不動
             if (classKey(cls) === target.className) {
-                // 只打等級數字：修改這個等級的標準
-                handleUpdateGroupField(target.id, 'test', newTestScore);
-                handleUpdateGroupField(target.id, 'book', newBookScore);
-            } else {
-                // 打班級代碼：分數跟等級不同時，只記在這一個班
-                const name = cls.replace(/^(\d{3})\s*/, "$1 ");
-                const test = parseFloat(newTestScore) || 0, book = parseFloat(newBookScore) || 0;
-                const differs = test !== Number(target.test) || book !== Number(target.book);
-                setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)) }));
-                setGroupList(prev => [
-                    ...prev.filter(g => isLevelKey(g.className) || classKey(g.className) !== classKey(name)),
-                    ...(differs ? [{ id: Date.now(), className: name, groupNote: `${name} 單獨標準`, test, book }] : [])
-                ]);
+                alert(`請輸入班別（例如 TH、SA）！這裡只會改單一班。`);
+                return;
             }
+            // 打班級代碼：分數跟等級不同時，只記在這一個班
+            const name = cls.replace(/^(\d{3})\s*/, "$1 ");
+            const test = parseFloat(newTestScore) || 0, book = parseFloat(newBookScore) || 0;
+            const differs = test !== Number(target.test) || book !== Number(target.book);
+            setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)) }));
+            setGroupList(prev => [
+                ...prev.filter(g => isLevelKey(g.className) || classKey(g.className) !== classKey(name)),
+                ...(differs ? [{ id: Date.now(), className: name, groupNote: `${name} 單獨標準`, test, book }] : [])
+            ]);
             setNewClassName("");
-            if (classKey(cls) !== target.className) { setNewTestScore(String(target.test)); setNewBookScore(String(target.book)); }
+            setNewTestScore(String(target.test)); setNewBookScore(String(target.book));
             return;
         }
         if (!cls) {
@@ -3498,11 +3497,11 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                 onClick={handleAddGroup}
                                 className="w-full sm:w-auto bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold px-3.5 py-1.5 rounded-lg text-sm flex items-center justify-center gap-1 whitespace-nowrap transition-colors"
                             >
-                                <PlusIcon size={16} /> {target ? `套用到 ${target.className}` : "新增群組"}
+                                <PlusIcon size={16} /> {!target ? "新增群組" : classKey(rowName) === target.className ? "請打班別" : `套用到 ${rowName.toUpperCase()}`}
                             </button>
                         </div>
 
-                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：打了班別（如 TH）時，改的分數只影響那一個班；班級代碼留空才會改整個等級。按「儲存設定」才生效。</p>}
+                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：請打班別（如 TH），這裡改的分數只影響那一個班。按「儲存設定」才生效。</p>}
                         <p className="text-xs text-slate-400"><span className="inline-block w-3 h-3 rounded-sm bg-fuchsia-600 align-[-1px] mr-1"></span>紫紅底色：標準和等級預設不同的班級（括號是小考／小說）。</p>
 
                         {/* 已建立的群組卡片清單 */}
