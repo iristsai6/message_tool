@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.0.4";
+const APP_VERSION = "v3.0.5";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -132,10 +132,11 @@ const WEEK_COLORS = [
 const dayNo = (iso) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
 const shortDate = (n) => { const d = new Date(n * 86400000); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 
-function ScheduleChart({ plan, rows, onChange, onRename }) {
+function ScheduleChart({ plan, rows, classOptions, onChange, onRename }) {
     const GROUPS = plan.groups;
     const maxSteps = Math.max(1, ...Object.values(GROUPS).map(g => g.steps.length));
     const [newName, setNewName] = useState("");
+    const [picked, setPicked] = useState([]);
     const [newDemo, setNewDemo] = useState("");
     const [newGroup, setNewGroup] = useState("low");
     const now = new Date();
@@ -152,16 +153,21 @@ function ScheduleChart({ plan, rows, onChange, onRename }) {
 
     const patch = (name, change) => onChange(list => list.map(r => r.name === name ? { ...r, ...change(r) } : r));
     const removeRow = (name) => onChange(list => list.filter(r => r.name !== name));
+    const available = classOptions.filter(name => !rows.some(r => r.name === name));
+    const togglePick = (name) => setPicked(list => list.includes(name) ? list.filter(n => n !== name) : [...list, name]);
+    // 打勾的班級和手動輸入的班級一起加入
+    const toAdd = [...new Set([...picked.filter(n => available.includes(n)), newName.trim()])]
+        .filter(name => name && !rows.some(r => r.name === name));
     const addRow = (e) => {
         e.preventDefault();
-        const name = newName.trim();
-        if (!name || !newDemo || rows.some(r => r.name === name)) return;
-        const row = { name, group: GROUPS[newGroup] ? newGroup : Object.keys(GROUPS)[0], demo: newDemo, done: {} };
-        onChange(list => list.some(r => r.name === name) ? list : [...list, row]);
+        if (!toAdd.length || !newDemo) return;
+        const group = GROUPS[newGroup] ? newGroup : Object.keys(GROUPS)[0];
+        const added = toAdd.map(name => ({ name, group, demo: newDemo, done: {} }));
+        onChange(list => [...list, ...added.filter(row => !list.some(r => r.name === row.name))]);
+        setPicked([]);
         setNewName("");
         setNewDemo("");
     };
-
     const lines = (end) => (
         <React.Fragment>
             {today >= first && today < last && <div className="absolute top-0 bottom-0 w-0.5 bg-white/70 z-10 pointer-events-none" style={{ left: x(today) }} />}
@@ -221,13 +227,33 @@ function ScheduleChart({ plan, rows, onChange, onRename }) {
                     ))}
                 </div>
             </div>
-            <form id="tour-step-add-class" onSubmit={addRow} className="flex flex-wrap items-center gap-2 text-sm">
-                <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="新增班級" className="bg-slate-900 border border-slate-600 rounded px-2 py-1 w-28" />
-                <select value={newGroup} onChange={(e) => setNewGroup(e.target.value)} className="bg-slate-900 border border-slate-600 rounded px-2 py-1">
-                    {Object.entries(GROUPS).map(([key, g]) => <option key={key} value={key}>{g.title}</option>)}
-                </select>
-                <input type="date" value={newDemo} onChange={(e) => setNewDemo(e.target.value)} className="bg-slate-900 border border-slate-600 rounded px-2 py-1" />
-                <button type="submit" className="bg-slate-700 hover:bg-slate-600 rounded px-3 py-1">＋ 加入排程</button>
+            <form id="tour-step-add-class" onSubmit={addRow} className="flex flex-col gap-2 text-sm border-t border-slate-700 pt-3">
+                <span className="font-bold text-slate-300">新增班級</span>
+                {available.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        {available.map(name => (
+                            <label key={name} className="flex items-center gap-1.5 cursor-pointer">
+                                <input type="checkbox" checked={picked.includes(name)} onChange={() => togglePick(name)} />
+                                {name}
+                            </label>
+                        ))}
+                        <button type="button" onClick={() => setPicked(picked.length === available.length ? [] : available)} className="text-sky-300">
+                            {picked.length === available.length ? "全部取消" : "全選"}
+                        </button>
+                    </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                    <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="手動輸入班級" className="bg-slate-900 border border-slate-600 rounded px-2 py-1 w-32" />
+                    <select value={newGroup} onChange={(e) => setNewGroup(e.target.value)} className="bg-slate-900 border border-slate-600 rounded px-2 py-1">
+                        {Object.entries(GROUPS).map(([key, g]) => <option key={key} value={key}>{g.title}</option>)}
+                    </select>
+                    <label className="flex items-center gap-1.5">第一週日期
+                        <input type="date" value={newDemo} onChange={(e) => setNewDemo(e.target.value)} className="bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+                    </label>
+                    <button type="submit" disabled={!toAdd.length || !newDemo} className="bg-slate-700 hover:bg-slate-600 disabled:opacity-40 rounded px-3 py-1">
+                        ＋ 加入排程{toAdd.length > 0 ? `（${toAdd.length} 班）` : ""}
+                    </button>
+                </div>
             </form>
             <p className="text-xs text-slate-400">打勾的是已完成，點色塊可切換；滑鼠停在色塊上看該週工作。白線是今天，紅線是該組的試用期限。</p>
         </div>
@@ -565,7 +591,7 @@ function NewScheduleForm({ onAdd }) {
     );
 }
 
-function ScheduleSection({ plan, rows, open, onToggle, onChange, onRename, onAdd, onArchive, history }) {
+function ScheduleSection({ plan, rows, classOptions, open, onToggle, onChange, onRename, onAdd, onArchive, history }) {
     const [panel, setPanel] = useState(null); // "new" | "edit" | "history"
     const tool = (key, id, icon, label) => (
         <button type="button" id={id} aria-expanded={panel === key} onClick={() => setPanel(panel === key ? null : key)}
@@ -582,7 +608,7 @@ function ScheduleSection({ plan, rows, open, onToggle, onChange, onRename, onAdd
             </button>
             {open && (
                 <React.Fragment>
-                    <ScheduleChart plan={plan} rows={rows} onChange={(fn) => onChange(d => ({ ...d, schedule: fn(d.schedule) }))} onRename={onRename} />
+                    <ScheduleChart plan={plan} rows={rows} classOptions={classOptions} onChange={(fn) => onChange(d => ({ ...d, schedule: fn(d.schedule) }))} onRename={onRename} />
                     <div className="flex flex-wrap items-center gap-2">
                         {tool("new", "tour-step-new-schedule", <PlusIcon size={14} />, "新增排程")}
                         {tool("edit", "tour-step-plan", <EditIcon size={14} />, "自訂排程內容")}
@@ -685,11 +711,13 @@ function ProgressTab() {
     };
     const restoreSchedule = (id) => (view) => changeOne(id)(a => ({ ...a, plan: { ...view.plan, archived: false }, schedule: view.schedule }));
     const classes = [...new Set(active.flatMap(a => a.schedule.map(r => r.name)))];
+    // 打勾清單：預設班級，加上任何排程裡出現過的班級
+    const classOptions = [...new Set([...DEFAULT_SCHEDULE.map(r => r.name), ...all.flatMap(a => a.schedule.map(r => r.name))])];
     return (
         <div className="flex flex-col gap-4 w-full">
             <SyncPanel config={config} status={status} onConnect={connect} onRefresh={refresh} />
             {active.map(a => (
-                <ScheduleSection key={a.id} plan={a.plan} rows={a.schedule} open={!collapsed.includes(a.id)} onToggle={() => toggle(a.id)}
+                <ScheduleSection key={a.id} plan={a.plan} rows={a.schedule} classOptions={classOptions} open={!collapsed.includes(a.id)} onToggle={() => toggle(a.id)}
                     onChange={changeOne(a.id)} onRename={renameClass(a.id)} onAdd={addSchedule} onArchive={() => setArchived(a.id, true)}
                     history={<HistoryPanel data={data} pick={pickSchedule(a.id)} onRestore={restoreSchedule(a.id)} />} />
             ))}
@@ -2621,7 +2649,7 @@ const PROGRESS_TOUR_STEPS = [
     },
     {
         targetId: "tour-step-add-class", icon: <PlusIcon size={22} className="text-amber-400" />, title: "第三步：新增班級",
-        desc: "輸入班級名稱、選 300 段以下或以上、填第一週日期，再按「加入排程」。",
+        desc: "勾選班級（可一次多個），或手動輸入新班級；選分組、填第一週日期，再按「加入排程」。",
         tip: "新班級也會自動出現在下面的資料發放表。"
     },
     {
