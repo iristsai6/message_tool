@@ -1,6 +1,6 @@
 # 🍎 [輔導小工具](https://iristsai6.github.io/message_tool/)
 
-![Version](https://img.shields.io/badge/version-3.1.1-amber)
+![Version](https://img.shields.io/badge/version-3.1.2-amber)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Desktop-slate)
 
@@ -23,6 +23,9 @@
 ---
 
 ## ✨ 核心特色與功能 
+
+*v3.1.2*（網頁版小幅更新）
+- 名單對照可直接複製分數：單格複製，或整欄一次複製。
 
 *v3.1.1*（網頁版小幅更新）
 - 名單對照每一列新增「刪除」，只匯出需要的資料；按錯可以復原。

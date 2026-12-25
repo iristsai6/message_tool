@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.1.1";
+const APP_VERSION = "v3.1.2";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -1339,7 +1339,9 @@ function RosterTab() {
                         <div className="overflow-x-auto custom-scrollbar bg-slate-800 border border-slate-700 rounded-xl">
                             <table className="w-full text-sm text-left">
                                 <thead className="text-slate-400 border-b border-slate-700">
-                                    <tr><th className="p-3">結果</th><th className="p-3">實際名單</th><th className="p-3">資料庫</th><th className="p-3">修正後（可直接改）</th></tr>
+                                    <tr><th className="p-3">結果</th><th className="p-3">實際名單</th><th className="p-3">資料庫</th><th className="p-3">修正後（可直接改）{items.length > 0 && months.map(m => (
+                                        <span key={m} className="ml-2 inline-block"><CopyButton text={items.map(({ r, v }) => scoreOf(v || fixed(r), m)).join("\n")} what={`整欄${m}月小說分數`} label={`複製整欄 ${m}月分數`} skipTab /></span>
+                                    ))}</th></tr>
                                 </thead>
                                 <tbody>
                                     {items.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="4"><CheckIcon size={14} className="inline mr-1 align-[-2px]" />沒有需要處理的項目</td></tr>}
@@ -1351,7 +1353,7 @@ function RosterTab() {
                                             <td className="p-3">
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span>{v.id}</span>{v.id && <CopyButton text={v.id} what="學號" />}<span>{v.name}</span><span className="text-slate-400">{v.en}</span>
-                                                    {months.map(m => scoreOf(v, m) && <span key={m} className="text-xs text-slate-400">{m}月小說：{scoreOf(v, m)}</span>)}
+                                                    {months.map(m => scoreOf(v, m) && <span key={m} className="text-xs text-slate-400">{m}月小說：{scoreOf(v, m)} <CopyButton text={scoreOf(v, m)} what={`${m}月小說分數`} /></span>)}
                                                     <ConfirmButton label="刪除" title="刪除這位新增的學生" onConfirm={() => setAdded(prev => prev.filter(x => x.key !== v.key))} />
                                                 </div>
                                             </td>
@@ -1374,6 +1376,7 @@ function RosterTab() {
                                                         <label key={m} className="text-xs text-slate-400 flex items-center gap-1">{m}月
                                                             <input data-col={`score-${m}`} onKeyDown={moveDownOnEnter} aria-label={`修正後${m}月小說分數`} value={scoreOf(fixed(r), m)} onChange={(e) => setFix(r, { scores: { ...fixed(r).scores, [m]: e.target.value } })}
                                                                 className="w-14 bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm text-slate-100" />
+                                                            <CopyButton text={scoreOf(fixed(r), m)} what={`${m}月小說分數`} skipTab />
                                                         </label>
                                                     ))}
                                                     {r.a && r.d && r.type !== "一致" && (
@@ -2691,7 +2694,7 @@ function HelpModal({ onClose }) {
         {
             cat: "名單對照",
             q: "Q16：名單對照怎麼快速修改資料？",
-            a: "在「修正後」欄：按 Enter 往下一列，Shift＋Enter 往上一列，Tab 往右一格。不需要輸出的列按「刪除」，按錯可按上方的「復原」。"
+            a: "在「修正後」欄：按 Enter 往下一列，Shift＋Enter 往上一列，Tab 往右一格。不需要輸出的列按「刪除」，按錯可按上方的「復原」。分數旁的「複製」可複製單一分數；表頭的「複製整欄」會依畫面順序複製整欄分數（空白保留），可直接貼到試算表。"
         },
         {
             cat: "名單對照",
