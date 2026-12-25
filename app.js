@@ -62,8 +62,21 @@ const applyClassEdits = (list, edits) => [...new Map([...list, ...edits.added].m
 // 依分校排序，光華排前面且不加小標，其他分校才加
 // 名稱帶等級數字的（100 SA、150 TH、250 F）是光華分校；像 SU1D 這種是自由分校；手動填的分校優先
 const BRANCHES = ["光華分校", "自由分校"];
-const branchOf = (c, branches) => branches?.[classKey(c)] || BRANCHES[levelOf(c) === 999 ? 1 : 0];
-const byBranch = (list, branches) => list.map(c => [c, branchOf(c, branches)]).sort((a, b) => (a[1] !== BRANCHES[0]) - (b[1] !== BRANCHES[0]) || a[1].localeCompare(b[1], "zh-Hant"));
+// 內建兩間可改名或刪除：renames 記新名字，空字串代表已刪除
+const builtinBranch = (i, edits) => edits.renames?.[BRANCHES[i]] ?? BRANCHES[i];
+const branchOf = (c, edits) => edits.branches?.[classKey(c)] || builtinBranch(levelOf(c) === 999 ? 1 : 0, edits);
+const allBranches = (edits) => [...new Set([builtinBranch(0, edits), builtinBranch(1, edits), ...(edits.branchNames || []), ...Object.values(edits.branches || {})])].filter(Boolean);
+// to 給空字串就是刪除
+const changeBranch = (edits, from, to) => ({
+    ...edits,
+    renames: { ...edits.renames, ...Object.fromEntries(BRANCHES.map((n, i) => [n, i]).filter(([, i]) => builtinBranch(i, edits) === from).map(([n]) => [n, to])) },
+    branchNames: (edits.branchNames || []).map(n => n === from ? to : n).filter(Boolean),
+    branches: Object.fromEntries(Object.entries(edits.branches || {}).map(([k, v]) => [k, v === from ? to : v]).filter(([, v]) => v))
+});
+const byBranch = (list, edits) => {
+    const main = builtinBranch(0, edits);
+    return list.map(c => [c, branchOf(c, edits)]).sort((a, b) => (a[1] !== main) - (b[1] !== main) || a[1].localeCompare(b[1], "zh-Hant"));
+};
 const findStandard = (standards, className, levels) => {
     const cls = classKey(className);
     const level = (cls.match(/\d{3}/) || [])[0] || levels?.[cls];
@@ -1982,9 +1995,9 @@ function App() {
 
     // 分校篩選：清單來自群組管理裡填過的分校名稱
     const [branchFilter, setBranchFilter] = useState("");
-    const branchList = [...new Set([...BRANCHES, ...(classEdits.branchNames || []), ...Object.values(classEdits.branches || {})])].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+    const branchList = allBranches(classEdits).sort((a, b) => a.localeCompare(b, "zh-Hant"));
     const activeBranch = branchList.includes(branchFilter) ? branchFilter : "";
-    const inBranch = (cls) => !activeBranch || branchOf(cls, classEdits.branches) === activeBranch;
+    const inBranch = (cls) => !activeBranch || branchOf(cls, classEdits) === activeBranch;
     const branchResults = results.filter(r => inBranch(r.studentClass));
 
     // 依班級群組區分顯示的篩選清單
@@ -2372,7 +2385,7 @@ function App() {
                                     <div key={key} className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                         <strong className="text-amber-400 w-12 shrink-0">{key}</strong>
                                         <span className="text-slate-400 shrink-0">({val.test}/{val.book}){extra && `・${extra}`}</span>
-                                        {byBranch(members, classEdits.branches).map(([c, b], i, all) => <React.Fragment key={c}>{b && b !== BRANCHES[0] && b !== all[i - 1]?.[1] && <span className="w-full text-amber-300 font-bold">{b}：</span>}<span className={`border px-1.5 py-0.5 rounded-md ${ownStandard(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownStandard(c) && `（${ownStandard(c).test}/${ownStandard(c).book}）`}</span></React.Fragment>)}
+                                        {byBranch(members, classEdits).map(([c, b], i, all) => <React.Fragment key={c}>{b && b !== builtinBranch(0, classEdits) && b !== all[i - 1]?.[1] && <span className="w-full text-amber-300 font-bold">{b}：</span>}<span className={`border px-1.5 py-0.5 rounded-md ${ownStandard(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownStandard(c) && `（${ownStandard(c).test}/${ownStandard(c).book}）`}</span></React.Fragment>)}
                                     </div>
                                 );
                             })}
@@ -3343,7 +3356,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
     const [pickedLevel, setPickedLevel] = useState("");
     // 分校：有填才記到班級上，可連續新增同一分校
     const [branch, setBranch] = useState("");
-    const branchNames = [...new Set([...BRANCHES, ...(edits.branchNames || []), ...Object.values(edits.branches || {})])];
+    const branchNames = allBranches(edits);
     const [branchDraft, setBranchDraft] = useState("");
     const addBranch = () => {
         const name = branchDraft.trim();
@@ -3352,10 +3365,18 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
         setBranch(name);
         setBranchDraft("");
     };
-    // 只有自己加的分校能刪；刪掉後那些班級回到自動判斷
+    // 刪掉後那些班級回到自動判斷
     const removeBranch = (name) => {
-        setEdits(prev => ({ ...prev, branchNames: (prev.branchNames || []).filter(n => n !== name), branches: Object.fromEntries(Object.entries(prev.branches || {}).filter(([, b]) => b !== name)) }));
-        if (branch === name) setBranch("");
+        setEdits(prev => changeBranch(prev, name, ""));
+        setBranch("");
+    };
+    const renameBranch = () => {
+        const name = branchDraft.trim();
+        if (!name) { alert("先在欄位打新的分校名稱，再按改名"); return; }
+        if (branchNames.includes(name)) { alert(`已經有「${name}」了`); return; }
+        setEdits(prev => changeBranch(prev, branch, name));
+        setBranch(name);
+        setBranchDraft("");
     };
     const withBranch = (prev, name) => branch.trim() ? { ...prev.branches, [classKey(name)]: branch.trim() } : prev.branches;
     const rowName = newClassName.trim();
@@ -3496,11 +3517,14 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                             <option value="">全部分校</option>
                             {branchNames.map(n => <option key={n} value={n}>{n}</option>)}
                         </select>
-                        {branch && !BRANCHES.includes(branch) && <button type="button" onClick={() => removeBranch(branch)} aria-label={`刪除分校 ${branch}`} className="text-slate-400 hover:text-rose-300"><TrashIcon size={15} /></button>}
                         <input value={branchDraft} placeholder="新分校名稱" aria-label="新分校名稱" onChange={(e) => setBranchDraft(e.target.value)}
                             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addBranch(); } }}
                             className="w-28 bg-slate-900 border border-slate-600 rounded-lg px-2 py-1.5 text-white" />
                         <button type="button" onClick={addBranch} className="text-amber-400 font-bold">＋新增分校</button>
+                        {branch && <>
+                            <button type="button" onClick={renameBranch} className="text-amber-400 font-bold">改名</button>
+                            <ConfirmButton key={branch} label="刪除分校" title={`刪除${branch}`} onConfirm={() => removeBranch(branch)} />
+                        </>}
                     </div>
 
                     {/* 📊 班級群組與獨立標準設定區 */}
@@ -3591,7 +3615,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                     {isLevelKey(grp.className) && (
                                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                                             <span className="text-slate-400">班級:</span>
-                                            {membersOf(grp.className).filter(c => !branch || branchOf(c, edits.branches) === branch).map(c => (
+                                            {membersOf(grp.className).filter(c => !branch || branchOf(c, edits) === branch).map(c => (
                                                 <React.Fragment key={c}>
                                                 <span key={c} className={`border pl-1.5 py-0.5 rounded-md flex items-center ${ownGroup(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownGroup(c) && `（${ownGroup(c).test}/${ownGroup(c).book}）`}
                                                     <button type="button" onClick={() => removeClass(c)} aria-label={`刪除班級 ${c}`} className={`px-1.5 hover:text-rose-200 ${ownGroup(c) ? "text-white" : "text-slate-500"}`}>×</button>
