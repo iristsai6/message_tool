@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.0.3";
+const APP_VERSION = "v3.0.4";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -17,6 +17,25 @@ const LinkIcon = ({size=24, className=""}) => (<svg width={size} height={size} v
 const DownloadIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>);
 const FolderPlusIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path><line x1="12" y1="11" x2="12" y2="17"></line><line x1="9" y1="14" x2="15" y2="14"></line></svg>);
 const BookOpenIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>);
+const ArchiveIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></svg>);
+const EditIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>);
+const BulbIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"></path></svg>);
+const CameraIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>);
+const AlertIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>);
+const ChevronDownIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>);
+const ChevronUpIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>);
+const ChevronRightIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>);
+const CheckIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>);
+const CircleIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>);
+const PhoneIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.100 9.900a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.700 2z"></path></svg>);
+const ZapIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>);
+const CompassIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9"></polygon></svg>);
+const HelpIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>);
+const ChartIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>);
+const FileIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line></svg>);
+const SearchIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>);
+const FolderIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>);
+const CalendarIcon = ({size=16, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>);
 
 // --- 預設資料 ---
 const defaultStandards = {
@@ -156,9 +175,9 @@ function ScheduleChart({ plan, rows, onChange, onRename }) {
     return (
         <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col gap-3">
             {late.map(({ g, names }) => (
-                <p key={g.title} className="text-sm text-rose-300">⚠️ {names.join("、")} 的第 {g.steps.length} 週晚於{g.title}試用期限 {shortDate(dayNo(g.end))}。</p>
+                <p key={g.title} className="text-sm text-rose-300"><AlertIcon size={14} className="inline mr-1 align-[-2px]" />{names.join("、")} 的第 {g.steps.length} 週晚於{g.title}試用期限 {shortDate(dayNo(g.end))}。</p>
             ))}
-            <p className="text-xs text-slate-400">💡 滑鼠指到色塊上（hover），可以看該週的細項重點。</p>
+            <p className="text-xs text-slate-400"><BulbIcon size={13} className="inline mr-1 align-[-2px]" />滑鼠指到色塊上（hover），可以看該週的細項重點。</p>
             <div className="overflow-x-auto custom-scrollbar">
                 <div style={{ width: width + 220 }}>
                     <div className="flex text-xs text-slate-400">
@@ -178,7 +197,7 @@ function ScheduleChart({ plan, rows, onChange, onRename }) {
                                             className="w-16 font-semibold bg-transparent border border-transparent hover:border-slate-600 focus:border-amber-500 rounded outline-none" />
                                         <input type="date" value={row.demo} onChange={(e) => { const demo = e.target.value; if (demo) patch(row.name, () => ({ demo })); }}
                                             className="bg-slate-900 border border-slate-600 rounded px-1 text-xs" />
-                                        <ConfirmButton label="✕" title="刪除班級" onConfirm={() => removeRow(row.name)} />
+                                        <ConfirmButton label={<XIcon size={13} />} title="刪除班級" onConfirm={() => removeRow(row.name)} />
                                     </div>
                                     <div className="relative h-8" style={{ width }}>
                                         {group.steps.map(([label, detail], i) => {
@@ -190,7 +209,7 @@ function ScheduleChart({ plan, rows, onChange, onRename }) {
                                                     title={`第 ${i + 1} 週（${shortDate(start)}–${shortDate(start + 6)}）${detail}`}
                                                     className={`absolute top-1 h-6 rounded border text-[11px] whitespace-nowrap overflow-hidden ${WEEK_COLORS[i % WEEK_COLORS.length]} ${current ? "ring-2 ring-white/70" : ""} ${done ? "font-bold" : "opacity-60"}`}
                                                     style={{ left: x(start) + 1, width: 7 * DAY - 2 }}>
-                                                    {done ? "✔ " : ""}{label}
+                                                    {done && <CheckIcon size={11} className="inline mr-0.5 align-[-1px]" />}{label}
                                                 </button>
                                             );
                                         })}
@@ -217,7 +236,6 @@ function ScheduleChart({ plan, rows, onChange, onRename }) {
 
 // --- 自訂排程內容：名稱、各組期限、每週工作 ---
 function PlanEditor({ plan, rows, onChange }) {
-    const [open, setOpen] = useState(false);
     const input = "bg-slate-900 border border-slate-600 rounded px-2 py-1";
     const setTitle = (title) => onChange(d => ({ ...d, plan: { ...d.plan, title } }));
     const setGroup = (key, fn) => onChange(d => ({ ...d, plan: { ...d.plan, groups: { ...d.plan.groups, [key]: fn(d.plan.groups[key]) } } }));
@@ -252,12 +270,7 @@ function PlanEditor({ plan, rows, onChange }) {
     );
 
     return (
-        <div id="tour-step-plan" className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex flex-col gap-3 text-sm">
-            <button type="button" onClick={() => setOpen(!open)} className="self-start bg-slate-700 hover:bg-slate-600 rounded px-3 py-1">
-                {open ? "收起排程設定" : "✏️ 自訂排程內容"}
-            </button>
-            {open && (
-                <React.Fragment>
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex flex-col gap-3 text-sm">
                     <label className="flex items-center gap-2">排程名稱 {field(plan.title, setTitle, "flex-1")}</label>
                     {Object.entries(plan.groups).map(([key, group]) => (
                         <div key={key} className="flex flex-col gap-2 border-t border-slate-700 pt-3">
@@ -294,8 +307,6 @@ function PlanEditor({ plan, rows, onChange }) {
                             ))}
                         </div>
                     </div>
-                </React.Fragment>
-            )}
         </div>
     );
 }
@@ -314,11 +325,21 @@ function addHistory(data, note) {
     try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch (e) { console.warn("歷史紀錄儲存失敗", e); }
 }
 
-function HistoryPanel({ data, onRestore }) {
-    const [open, setOpen] = useState(false);
+// pick 取出紀錄裡屬於自己的那一部分，還原也只改那一部分
+function HistoryPanel({ data, pick, onRestore }) {
     const [note, setNote] = useState("");
     const [, setTick] = useState(0);
-    const list = open ? readJson(HISTORY_KEY, []) : [];
+    const current = JSON.stringify(pick(data));
+    let last = current;
+    // 和下一筆（較新的）內容相同的自動紀錄不重複列出
+    const list = readJson(HISTORY_KEY, []).filter(entry => {
+        const view = pick(entry.data);
+        if (!view) return false;
+        const text = JSON.stringify(view);
+        const show = !!entry.note || text !== last;
+        last = text;
+        return show;
+    });
     const save = (e) => {
         e.preventDefault();
         addHistory(data, note.trim() || "手動儲存");
@@ -327,32 +348,25 @@ function HistoryPanel({ data, onRestore }) {
     };
     const restore = (entry) => {
         addHistory(data, "還原前的版本");
-        onRestore(entry.data);
+        onRestore(pick(entry.data));
         setTick(t => t + 1);
     };
 
     return (
-        <div id="tour-step-progress-history" className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex flex-col gap-2 text-sm">
-            <button type="button" onClick={() => setOpen(!open)} className="self-start bg-slate-700 hover:bg-slate-600 rounded px-3 py-1">
-                {open ? "收起歷史紀錄" : "🕘 歷史紀錄"}
-            </button>
-            {open && (
-                <React.Fragment>
-                    <form onSubmit={save} className="flex flex-wrap gap-2">
-                        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="備註，例如：12 月底進度" className="flex-1 min-w-[12rem] bg-slate-900 border border-slate-600 rounded px-2 py-1" />
-                        <button type="submit" className="bg-amber-500 text-slate-900 font-bold rounded px-3 py-1">儲存目前版本</button>
-                    </form>
-                    {list.length === 0 && <p className="text-slate-500">還沒有紀錄。修改進度後會自動保留修改前的版本。</p>}
-                    {list.map(entry => (
-                        <div key={entry.time} className="flex flex-wrap items-center gap-3 border-t border-slate-700 pt-2">
-                            <span className="text-slate-300">{new Date(entry.time).toLocaleString("zh-TW")}</span>
-                            <span className="text-slate-400">{entry.note || "自動紀錄（修改前）"}</span>
-                            <span className="ml-auto"><ConfirmButton label="還原" confirmLabel="確定還原" onConfirm={() => restore(entry)} /></span>
-                        </div>
-                    ))}
-                    <p className="text-xs text-slate-400">最多保留 {HISTORY_LIMIT} 筆，只存在這台電腦。開啟同步時，還原會覆蓋大家看到的進度。</p>
-                </React.Fragment>
-            )}
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex flex-col gap-2 text-sm">
+            <form onSubmit={save} className="flex flex-wrap gap-2">
+                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="備註，例如：12 月底進度" className="flex-1 min-w-[12rem] bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+                <button type="submit" className="bg-amber-500 text-slate-900 font-bold rounded px-3 py-1">儲存目前版本</button>
+            </form>
+            {list.length === 0 && <p className="text-slate-500">還沒有紀錄。修改後會自動保留修改前的版本。</p>}
+            {list.map(entry => (
+                <div key={entry.time} className="flex flex-wrap items-center gap-3 border-t border-slate-700 pt-2">
+                    <span className="text-slate-300">{new Date(entry.time).toLocaleString("zh-TW")}</span>
+                    <span className="text-slate-400">{entry.note || "自動紀錄（修改前）"}</span>
+                    <span className="ml-auto"><ConfirmButton label="還原" confirmLabel="確定還原" onConfirm={() => restore(entry)} /></span>
+                </div>
+            ))}
+            <p className="text-xs text-slate-400">全部最多保留 {HISTORY_LIMIT} 筆，只存在這台電腦。開啟同步時，還原會覆蓋大家看到的內容。</p>
         </div>
     );
 }
@@ -436,7 +450,7 @@ function useSharedProgress() {
             const t = new Date();
             setStatus(`已同步 ${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}`);
         } catch (e) {
-            if (!stale()) setStatus(`⚠️ 同步失敗：${e.message}${s.queue.length ? "（有修改尚未上傳，請先不要關閉網頁）" : ""}`);
+            if (!stale()) setStatus(`同步失敗：${e.message}${s.queue.length ? "（有修改尚未上傳，請先不要關閉網頁）" : ""}`);
         } finally {
             if (!stale()) s.busy = false;
         }
@@ -506,7 +520,7 @@ function SyncPanel({ config, status, onConnect, onRefresh }) {
     return (
         <div id="tour-step-sync" className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex flex-col gap-2 text-sm">
             <div className="flex flex-wrap items-center gap-3">
-                <span className="text-slate-300">{config ? status : "尚未開啟同步，紀錄只存在這台電腦"}</span>
+                <span className="text-slate-300">{status.startsWith("同步失敗") && <AlertIcon size={14} className="inline mr-1 align-[-2px] text-amber-400" />}{config ? status : "尚未開啟同步，紀錄只存在這台電腦"}</span>
                 {config && <button type="button" onClick={onRefresh} className="text-sky-300">立即更新</button>}
                 <button type="button" onClick={() => setOpen(!open)} className="ml-auto bg-slate-700 hover:bg-slate-600 rounded px-3 py-1">同步設定</button>
             </div>
@@ -531,58 +545,127 @@ const newActivity = (title) => {
     return { id: `a${Date.now()}`, plan: { title, groups: { all: { title: "全部班級", end, steps } } }, schedule: [] };
 };
 
-// --- 一個活動一區，可以收合 ---
-function ActivitySection({ plan, rows, open, onToggle, onChange, onRename, onDelete }) {
+// --- 一個排程一區，可以收合 ---
+const TOOL_BUTTON = "flex items-center gap-1.5 rounded px-3 py-1 text-sm";
+
+function NewScheduleForm({ onAdd }) {
+    const [name, setName] = useState("");
+    const submit = (e) => {
+        e.preventDefault();
+        if (!name.trim()) return;
+        onAdd(name.trim());
+        setName("");
+    };
+    return (
+        <form onSubmit={submit} className="flex flex-wrap items-center gap-2 text-sm">
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="新排程名稱，例如：寒假閱讀營"
+                className="flex-1 min-w-[12rem] max-w-xs bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+            <button type="submit" className="bg-amber-500 text-slate-900 font-bold rounded px-3 py-1">建立排程</button>
+        </form>
+    );
+}
+
+function ScheduleSection({ plan, rows, open, onToggle, onChange, onRename, onAdd, onArchive, history }) {
+    const [panel, setPanel] = useState(null); // "new" | "edit" | "history"
+    const tool = (key, id, icon, label) => (
+        <button type="button" id={id} aria-expanded={panel === key} onClick={() => setPanel(panel === key ? null : key)}
+            className={`${TOOL_BUTTON} ${panel === key ? "bg-amber-500 text-slate-900 font-bold" : "bg-slate-700 hover:bg-slate-600"}`}>
+            {icon}{label}
+        </button>
+    );
     return (
         <section className="flex flex-col gap-3 border border-slate-700 rounded-xl p-2">
-            <div className="flex flex-wrap items-center gap-3">
-                <button type="button" onClick={onToggle} aria-expanded={open} className="flex-1 text-left font-bold text-amber-400 px-2 py-1">
-                    {open ? "▼" : "▶"} {plan.title}
-                    <span className="ml-2 text-xs font-normal text-slate-400">{rows.length} 個班</span>
-                </button>
-                {onDelete && <ConfirmButton label="刪除活動" confirmLabel="確定刪除活動" onConfirm={onDelete} />}
-            </div>
+            <button type="button" onClick={onToggle} aria-expanded={open} className="flex items-center gap-1.5 text-left font-bold text-amber-400 px-2 py-1">
+                {open ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
+                {plan.title}
+                <span className="ml-1 text-xs font-normal text-slate-400">{rows.length} 個班</span>
+            </button>
             {open && (
                 <React.Fragment>
                     <ScheduleChart plan={plan} rows={rows} onChange={(fn) => onChange(d => ({ ...d, schedule: fn(d.schedule) }))} onRename={onRename} />
-                    <PlanEditor plan={plan} rows={rows} onChange={onChange} />
+                    <div className="flex flex-wrap items-center gap-2">
+                        {tool("new", "tour-step-new-schedule", <PlusIcon size={14} />, "新增排程")}
+                        {tool("edit", "tour-step-plan", <EditIcon size={14} />, "自訂排程內容")}
+                        {tool("history", "tour-step-progress-history", <HistoryIcon size={14} />, "排程紀錄")}
+                        <span id="tour-step-archive" className="ml-auto">
+                            <ConfirmButton label={<span className="inline-flex items-center gap-1"><ArchiveIcon size={14} />封存排程</span>} confirmLabel="確定封存" onConfirm={onArchive} />
+                        </span>
+                    </div>
+                    {panel === "new" && <NewScheduleForm onAdd={(name) => { onAdd(name); setPanel(null); }} />}
+                    {panel === "edit" && <PlanEditor plan={plan} rows={rows} onChange={onChange} />}
+                    {panel === "history" && history}
                 </React.Fragment>
             )}
         </section>
     );
 }
 
+// 封存的排程：資料原封不動，可查看、取消封存
+function ArchivedList({ items, onUnarchive, onDelete }) {
+    const [open, setOpen] = useState(false);
+    const [viewing, setViewing] = useState(null);
+    return (
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex flex-col gap-2 text-sm">
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={`self-start bg-slate-700 hover:bg-slate-600 ${TOOL_BUTTON}`}>
+                <ArchiveIcon size={14} />已封存的排程（{items.length}）
+            </button>
+            {open && items.map(({ id, plan, schedule }) => (
+                <div key={id} className="border-t border-slate-700 pt-2 flex flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <span className="font-bold text-slate-200">{plan.title}</span>
+                        <span className="text-xs text-slate-400">{schedule.length} 個班</span>
+                        <button type="button" onClick={() => setViewing(viewing === id ? null : id)} className="ml-auto text-sky-300">{viewing === id ? "收起" : "查看紀錄"}</button>
+                        <button type="button" onClick={() => onUnarchive(id)} className="text-amber-300">取消封存</button>
+                        {id !== "main" && <ConfirmButton label="永久刪除" confirmLabel="刪掉就救不回來" onConfirm={() => onDelete(id)} />}
+                    </div>
+                    {viewing === id && schedule.map(row => {
+                        const steps = plan.groups[row.group] ? plan.groups[row.group].steps : [];
+                        return (
+                            <p key={row.name} className="text-slate-400">
+                                {row.name}：第一週 {shortDate(dayNo(row.demo))}，完成 {steps.filter((_, i) => row.done[i]).length} / {steps.length} 週
+                            </p>
+                        );
+                    })}
+                </div>
+            ))}
+        </div>
+    );
+}
+
 function ProgressTab() {
     const { data, change, config, connect, status, refresh } = useSharedProgress();
     const changeMaterials = (fn) => change(d => ({ ...d, materials: fn(d.materials) }));
-    const plan = data.plan || DEFAULT_PLAN;
-    const extra = data.extra || [];
     const [collapsed, setCollapsed] = useState(() => readJson(COLLAPSED_KEY, []));
-    const [activityName, setActivityName] = useState("");
+    const [showMaterialHistory, setShowMaterialHistory] = useState(false);
     const toggle = (id) => {
         const next = collapsed.includes(id) ? collapsed.filter(c => c !== id) : [...collapsed, id];
         localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
         setCollapsed(next);
     };
-    // 第一個活動沿用原本的資料位置，其他活動放在 extra
-    const changeMain = (fn) => change(d => fn({ ...d, plan: d.plan || DEFAULT_PLAN }));
-    const changeExtra = (id) => (fn) => change(d => ({ ...d, extra: (d.extra || []).map(a => a.id === id ? fn(a) : a) }));
-    const addActivity = (e) => {
-        e.preventDefault();
-        if (!activityName.trim()) return;
-        const item = newActivity(activityName.trim());
-        change(d => (d.extra || []).some(a => a.id === item.id) ? d : { ...d, extra: [...(d.extra || []), item] });
-        setActivityName("");
+    // 第一個排程沿用原本的資料位置（id 固定為 main），其他放在 extra
+    const all = [{ id: "main", plan: data.plan || DEFAULT_PLAN, schedule: data.schedule }, ...(data.extra || [])];
+    const active = all.filter(a => !a.plan.archived);
+    const archived = all.filter(a => a.plan.archived);
+    const changeOne = (id) => (fn) => change(d => id === "main"
+        ? fn({ ...d, plan: d.plan || DEFAULT_PLAN })
+        : { ...d, extra: (d.extra || []).map(a => a.id === id ? fn(a) : a) });
+    const setArchived = (id, value) => {
+        addHistory(data, value ? "封存前" : "取消封存前");
+        changeOne(id)(a => ({ ...a, plan: { ...a.plan, archived: value } }));
     };
-    const removeActivity = (id) => {
-        addHistory(data, "刪除活動前");
+    const addSchedule = (title) => {
+        const item = newActivity(title);
+        change(d => (d.extra || []).some(a => a.id === item.id) ? d : { ...d, extra: [...(d.extra || []), item] });
+    };
+    const removeSchedule = (id) => {
+        addHistory(data, "刪除排程前");
         change(d => ({ ...d, extra: (d.extra || []).filter(a => a.id !== id) }));
     };
-    // 改班級名稱時，資料發放的紀錄一起搬過去；別的活動還在用舊名稱時改成複製
-    const renameClass = (activityId) => (from, to) => change(d => {
+    // 改班級名稱時，資料發放的紀錄一起搬過去；別的排程還在用舊名稱時改成複製
+    const renameClass = (id) => (from, to) => change(d => {
         const rename = (rows) => rows.some(r => r.name === to) ? rows : rows.map(r => r.name === from ? { ...r, name: to } : r);
-        const next = activityId
-            ? { ...d, extra: (d.extra || []).map(a => a.id === activityId ? { ...a, schedule: rename(a.schedule) } : a) }
+        const next = id !== "main"
+            ? { ...d, extra: (d.extra || []).map(a => a.id === id ? { ...a, schedule: rename(a.schedule) } : a) }
             : { ...d, schedule: rename(d.schedule) };
         const stillUsed = [next.schedule, ...(next.extra || []).map(a => a.schedule)].some(rows => rows.some(r => r.name === from));
         return {
@@ -594,24 +677,31 @@ function ProgressTab() {
             })
         };
     });
-    const classes = [...new Set([data.schedule, ...extra.map(a => a.schedule)].flatMap(rows => rows.map(r => r.name)))];
+    // 某個排程在一筆紀錄裡的內容
+    const pickSchedule = (id) => (d) => {
+        if (id === "main") return { plan: d.plan || DEFAULT_PLAN, schedule: d.schedule };
+        const found = (d.extra || []).find(a => a.id === id);
+        return found ? { plan: found.plan, schedule: found.schedule } : null;
+    };
+    const restoreSchedule = (id) => (view) => changeOne(id)(a => ({ ...a, plan: { ...view.plan, archived: false }, schedule: view.schedule }));
+    const classes = [...new Set(active.flatMap(a => a.schedule.map(r => r.name)))];
     return (
         <div className="flex flex-col gap-4 w-full">
             <SyncPanel config={config} status={status} onConnect={connect} onRefresh={refresh} />
-            <ActivitySection plan={plan} rows={data.schedule} open={!collapsed.includes("main")} onToggle={() => toggle("main")}
-                onChange={changeMain} onRename={renameClass(null)} />
-            {extra.map(a => (
-                <ActivitySection key={a.id} plan={a.plan} rows={a.schedule} open={!collapsed.includes(a.id)} onToggle={() => toggle(a.id)}
-                    onChange={changeExtra(a.id)} onRename={renameClass(a.id)} onDelete={() => removeActivity(a.id)} />
+            {active.map(a => (
+                <ScheduleSection key={a.id} plan={a.plan} rows={a.schedule} open={!collapsed.includes(a.id)} onToggle={() => toggle(a.id)}
+                    onChange={changeOne(a.id)} onRename={renameClass(a.id)} onAdd={addSchedule} onArchive={() => setArchived(a.id, true)}
+                    history={<HistoryPanel data={data} pick={pickSchedule(a.id)} onRestore={restoreSchedule(a.id)} />} />
             ))}
-            <form onSubmit={addActivity} className="flex flex-wrap items-center gap-2 text-sm">
-                <input value={activityName} onChange={(e) => setActivityName(e.target.value)} placeholder="新活動名稱，例如：寒假閱讀營"
-                    className="flex-1 min-w-[12rem] max-w-xs bg-slate-900 border border-slate-600 rounded px-2 py-1" />
-                <button type="submit" className="bg-amber-500 text-slate-900 font-bold rounded px-3 py-1">＋ 新增活動</button>
-            </form>
-            {/* 舊的歷史紀錄沒有其他活動，還原時保留現在的 */}
-            <HistoryPanel data={data} onRestore={(old) => change(d => ({ ...old, extra: old.extra || d.extra || [] }))} />
-            <h2 className="font-bold text-slate-200">資料發放與回收</h2>
+            {active.length === 0 && <NewScheduleForm onAdd={addSchedule} />}
+            {archived.length > 0 && <ArchivedList items={archived} onUnarchive={(id) => setArchived(id, false)} onDelete={removeSchedule} />}
+            <div className="flex flex-wrap items-center gap-3">
+                <h2 className="font-bold text-slate-200">資料發放與回收</h2>
+                <button type="button" aria-expanded={showMaterialHistory} onClick={() => setShowMaterialHistory(!showMaterialHistory)} className={`bg-slate-700 hover:bg-slate-600 ${TOOL_BUTTON}`}>
+                    <HistoryIcon size={14} />發放紀錄
+                </button>
+            </div>
+            {showMaterialHistory && <HistoryPanel data={data} pick={(d) => d.materials} onRestore={(old) => changeMaterials(() => old)} />}
             <MaterialsTab classes={classes} items={data.materials} onChange={changeMaterials} />
         </div>
     );
@@ -638,7 +728,7 @@ function MaterialsTab({ classes, items, onChange }) {
     };
     const removeItem = (item) => onChange(list => list.filter(i => i.id !== item.id));
 
-    const labels = ["未發", "已發", "已收齊 ✔"];
+    const labels = ["未發", "已發", "已收齊"];
     const styles = [
         "bg-slate-900 text-slate-400 border-slate-600",
         "bg-amber-500/20 text-amber-300 border-amber-500/40",
@@ -690,7 +780,7 @@ function MaterialsTab({ classes, items, onChange }) {
                                     {classes.map(cls => (
                                         <td key={cls} className="p-2">
                                             <button onClick={() => cycle(item, cls)} className={`border rounded-full px-3 py-1 text-xs font-semibold ${styles[item.status[cls] || 0]}`}>
-                                                {labels[item.status[cls] || 0]}
+                                                {item.status[cls] === 2 && <CheckIcon size={11} className="inline mr-0.5 align-[-1px]" />}{labels[item.status[cls] || 0]}
                                             </button>
                                         </td>
                                     ))}
@@ -939,7 +1029,7 @@ function CopyButton({ text, what, label = "複製", skipTab }) {
             ok = document.execCommand('copy');
             box.remove();
         }
-        setState(ok ? "已複製 ✔" : "複製失敗");
+        setState(ok ? "已複製" : "複製失敗");
         setTimeout(() => setState(""), 1500);
     };
     return (
@@ -1178,20 +1268,20 @@ function RosterTab() {
                             <button type="button" onClick={exportResult} disabled={!shown.length && !added.length} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded px-3 py-1 text-sm disabled:opacity-40">匯出 Excel</button>
                         </div>
                         <details className="bg-sky-500/10 border border-sky-500/30 rounded-xl px-3 py-2 text-xs text-slate-200">
-                            <summary className="cursor-pointer font-bold text-sky-300">💡 小提示：查學號和小說分數（點擊展開／收合）</summary>
+                            <summary className="cursor-pointer font-bold text-sky-300"><BulbIcon size={13} className="inline mr-1 align-[-2px]" />小提示：查學號和小說分數（點擊展開／收合）</summary>
                             <ol className="list-decimal pl-5 pt-2 leading-relaxed">
                                 <li>到「學員明細」搜尋該班學生的姓名，找到學號。</li>
                                 <li>到借書紀錄網站用學號查詢，取得小說分數。</li>
                             </ol>
                         </details>
-                        <p className="text-xs text-slate-400">💡 修改資料時：按 Enter 往下一列，Shift＋Enter 往上一列，按 Tab 往右一格。</p>
+                        <p className="text-xs text-slate-400"><BulbIcon size={13} className="inline mr-1 align-[-2px]" />修改資料時：按 Enter 往下一列，Shift＋Enter 往上一列，按 Tab 往右一格。</p>
                         <div className="overflow-x-auto custom-scrollbar bg-slate-800 border border-slate-700 rounded-xl">
                             <table className="w-full text-sm text-left">
                                 <thead className="text-slate-400 border-b border-slate-700">
                                     <tr><th className="p-3">結果</th><th className="p-3">實際名單</th><th className="p-3">資料庫</th><th className="p-3">修正後（可直接改）</th></tr>
                                 </thead>
                                 <tbody>
-                                    {items.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="4">沒有需要處理的項目 ✔</td></tr>}
+                                    {items.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="4"><CheckIcon size={14} className="inline mr-1 align-[-2px]" />沒有需要處理的項目</td></tr>}
                                     {items.map(({ r, v }) => v ? (
                                         <tr key={v.key} className="border-b border-slate-700/60 bg-amber-500/10">
                                             <td className="p-3 text-amber-300">手動新增</td>
@@ -1247,8 +1337,8 @@ function RosterTab() {
 }
 
 const ROSTER_TOUR_STEPS = [
-    { targetId: "tour-step-roster-files", icon: "📂", title: "第一步：放入兩份名單", desc: "左邊放實際學生名單，右邊放資料庫匯出的名單，可以選檔案或直接貼上。檔案有多個工作表時，可以選要比對哪一個。", tip: "資料庫名單要有學號；實際名單只有姓名和英文名也可以。" },
-    { targetId: "tour-step-roster-result", icon: "🔍", title: "第二步：看差異、修改、匯出", desc: "可切換「有問題」和「全部」、依姓名筆畫排序、新增學生，再匯出成 Excel（姓名會去識別化）。匯出或儲存過的紀錄在下方，可以載回修改。", tip: "在「修正後」欄：Enter 往下一列（Shift+Enter 往上），Tab 往右一格。" }
+    { targetId: "tour-step-roster-files", icon: <FolderIcon size={22} className="text-amber-400" />, title: "第一步：放入兩份名單", desc: "左邊放實際學生名單，右邊放資料庫匯出的名單，可以選檔案或直接貼上。檔案有多個工作表時，可以選要比對哪一個。", tip: "資料庫名單要有學號；實際名單只有姓名和英文名也可以。" },
+    { targetId: "tour-step-roster-result", icon: <SearchIcon size={22} className="text-amber-400" />, title: "第二步：看差異、修改、匯出", desc: "可切換「有問題」和「全部」、依姓名筆畫排序、新增學生，再匯出成 Excel（姓名會去識別化）。匯出或儲存過的紀錄在下方，可以載回修改。", tip: "在「修正後」欄：Enter 往下一列（Shift+Enter 往上），Tab 往右一格。" }
 ];
 
 function App() {
@@ -1573,7 +1663,7 @@ function App() {
         const headers = [...new Set(excelData.flatMap(row => Object.keys(row)))];
         if (headers.some(h => bookColumnMonth(h) === Number(month))) return "";
         const found = headers.filter(h => bookColumnMonth(h) !== null);
-        return `⚠️ 檔案裡沒有 ${month} 月的小說分數欄 BookScore(${month})，目前分數都當成 0。` +
+        return `檔案裡沒有 ${month} 月的小說分數欄 BookScore(${month})，目前分數都當成 0。` +
             (found.length ? `檔案裡有：${found.join('、')}，請確認上方月份。` : '請確認 Excel 第一列的欄名。');
     }, [excelData, month]);
 
@@ -1715,7 +1805,7 @@ function App() {
             window.XLSX.utils.book_append_sheet(wb, ws, "成績範本");
             window.XLSX.writeFile(wb, `成績匯入範本_${month}月.xlsx`);
         }
-        alert(`✅ 已下載「成績匯入範本_${month}月.xlsx」，並同時將表格欄位複製到剪貼簿，您也可直接在 Excel 中按 Ctrl+V 貼上！`);
+        alert(`已下載「成績匯入範本_${month}月.xlsx」，並同時將表格欄位複製到剪貼簿，您也可直接在 Excel 中按 Ctrl+V 貼上！`);
     };
 
     const saveToLocalDB = () => {
@@ -1760,9 +1850,9 @@ function App() {
                         className="w-8 h-8 object-contain"
                         onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
                     />
-                    <div className="w-8 h-8 rounded bg-amber-500 hidden items-center justify-center text-slate-900 font-bold">🍎</div>
+                    <div className="w-8 h-8 rounded bg-amber-500 hidden items-center justify-center text-slate-900 font-bold"><FileIcon size={18} /></div>
                     <h1 className="text-xl font-bold text-white tracking-wide flex items-center gap-2">
-                        批次模板生成小工具
+                        輔導小工具
                         <span className="text-xs font-mono bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2 py-0.5 rounded-full">{APP_VERSION}</span>
                     </h1>
                 </div>
@@ -1772,7 +1862,7 @@ function App() {
                         className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors shadow-sm"
                         title="開啟聚光燈新手導覽"
                     >
-                        <span>💡</span> 功能導覽
+                        <BulbIcon size={15} /> 功能導覽
                     </button>
                     <button 
                         id="tour-step-export"
@@ -1797,7 +1887,7 @@ function App() {
                         className="flex items-center gap-1.5 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors"
                         title="用截圖看三個分頁怎麼用（開新分頁）"
                     >
-                        📷 圖文教學
+                        <CameraIcon size={15} /> 圖文教學
                     </a>
                 </div>
             </header>
@@ -1835,7 +1925,7 @@ function App() {
                             {Object.keys(templates).map(k => <option key={k} value={k}>{k}</option>)}
                         </select>
                         {currentTemplateName === "缺席關懷（先打電話）" && (
-                            <p className="text-sm font-bold text-rose-400">📞 一定要先打電話，未接再傳訊息！</p>
+                            <p className="text-sm font-bold text-rose-400"><PhoneIcon size={14} className="inline mr-1 align-[-2px]" />一定要先打電話，未接再傳訊息！</p>
                         )}
                         <textarea 
                             ref={templateRef}
@@ -1923,7 +2013,7 @@ function App() {
                                 ))}
                             </select>
                         </div>
-                        {bookColumnWarning && <p className="text-xs text-rose-400 leading-relaxed">{bookColumnWarning}</p>}
+                        {bookColumnWarning && <p className="text-xs text-rose-400 leading-relaxed"><AlertIcon size={13} className="inline mr-1 align-[-2px]" />{bookColumnWarning}</p>}
 
                         <div className="flex items-center gap-2">
                             <label className="text-xs text-slate-400 whitespace-nowrap">預設小考:</label>
@@ -1943,7 +2033,7 @@ function App() {
                                     : 'bg-slate-900/60 text-slate-400 border-slate-700 hover:border-slate-500'
                                 }`}
                             >
-                                <span>{isBroadcast ? '✔' : '○'}</span> 群發模式
+                                {isBroadcast ? <CheckIcon size={13} /> : <CircleIcon size={11} />} 群發模式
                             </button>
                             <button
                                 type="button"
@@ -1956,7 +2046,7 @@ function App() {
                                     : 'bg-slate-900/60 text-slate-400 border-slate-700 hover:border-slate-500'
                                 }`}
                             >
-                                <span>{filterTest ? '✔' : '○'}</span> 小考未達標
+                                {filterTest ? <CheckIcon size={13} /> : <CircleIcon size={11} />} 小考未達標
                             </button>
                             <button
                                 type="button"
@@ -1969,7 +2059,7 @@ function App() {
                                     : 'bg-slate-900/60 text-slate-400 border-slate-700 hover:border-slate-500'
                                 }`}
                             >
-                                <span>{filterBook ? '✔' : '○'}</span> 小說未達標
+                                {filterBook ? <CheckIcon size={13} /> : <CircleIcon size={11} />} 小說未達標
                             </button>
                         </div>
                     </div>
@@ -2066,7 +2156,7 @@ function App() {
                 <div className="flex-1 flex flex-col bg-slate-800 border border-slate-700 rounded-xl overflow-hidden min-h-[400px]">
                     <div className="p-3.5 border-b border-slate-700 font-bold text-white bg-slate-800/50 text-sm flex flex-wrap justify-between items-center gap-2 shrink-0">
                         <span>{rightTitle}</span>
-                        <span className="text-xs font-normal text-slate-400">💡 提示：支援雙向捲動與欄寬/列高拖曳</span>
+                        <span className="text-xs font-normal text-slate-400"><BulbIcon size={13} className="inline mr-1 align-[-2px]" />提示：支援雙向捲動與欄寬/列高拖曳</span>
                     </div>
 
                     {/* 班級群組區分切換頁籤 */}
@@ -2209,7 +2299,7 @@ function App() {
                                                         onClick={() => toggleRowExpand(idx)}
                                                         className="mt-1.5 text-xs text-amber-400 hover:text-amber-300 font-semibold underline underline-offset-2 inline-block focus:outline-none"
                                                     >
-                                                        {isExpanded ? "▲ 收合內容" : "▼ 展開完整內容"}
+                                                        {isExpanded ? <ChevronUpIcon size={12} className="inline mr-0.5" /> : <ChevronDownIcon size={12} className="inline mr-0.5" />}{isExpanded ? "收合內容" : "展開完整內容"}
                                                     </button>
                                                     <div className="absolute left-0 right-0 bottom-0 h-1.5 cursor-row-resize hover:bg-amber-500/60 transition-colors z-20" onMouseDown={(e) => handleRowResize(e, idx)} title="拖曳調整列高" />
                                                 </td>
@@ -2322,12 +2412,12 @@ function HelpModal({ onClose }) {
         {
             cat: "班級進度",
             q: "Q10：班級排程改錯或刪錯了，可以救回來嗎？",
-            a: "可以。到「班級進度」的歷史紀錄，找到要的版本按「還原」再確認。最多保留 30 筆，只存在這台電腦；開啟同步時，還原會覆蓋大家看到的進度。"
+            a: "可以。在該排程按「排程紀錄」，找到要的版本按「還原」再確認，只會改回那一個排程。資料發放另有「發放紀錄」。最多保留 30 筆，只存在這台電腦。"
         },
         {
             cat: "班級進度",
             q: "Q11：有另一個活動，可以分開排嗎？",
-            a: "可以。在「班級進度」下方輸入活動名稱按「新增活動」，每個活動有自己的班級、分組和每週內容。點活動標題可收合；第一個活動不能刪除，但可以改名或收合。"
+            a: "可以。按任一排程下方的「新增排程」，每個排程有自己的班級、分組和每週內容。點標題可收合；結束的按「封存排程」，資料會保留，可在頁面下方查看或取消封存。"
         },
         {
             cat: "名單對照",
@@ -2390,7 +2480,7 @@ function HelpModal({ onClose }) {
                 {/* 標題列 (含版本號標示) */}
                 <div className="p-5 border-b border-slate-700 flex justify-between items-center bg-slate-800/90 shrink-0">
                     <div className="flex items-center gap-2.5">
-                        <span className="text-xl">🚨</span>
+                        <BookOpenIcon size={20} className="text-amber-400" />
                         <h2 className="text-lg font-bold text-white">操作說明與常見問題 Q&A</h2>
                         <span className="text-xs font-mono font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2 py-0.5 rounded-full">
                             {APP_VERSION}
@@ -2407,7 +2497,7 @@ function HelpModal({ onClose }) {
                     {/* 區塊一：新手 3 條核心懶人包 */}
                     <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4">
                         <h3 className="font-bold text-amber-400 text-sm mb-2 flex items-center gap-1.5">
-                            ⚡ 老師必看：3 個最關鍵的使用提醒
+                            <ZapIcon size={14} />老師必看：3 個最關鍵的使用提醒
                         </h3>
                         <ul className="text-xs text-slate-200 space-y-1.5 list-disc pl-4 leading-relaxed">
                             <li>
@@ -2424,10 +2514,10 @@ function HelpModal({ onClose }) {
 
                     {/* 三個分頁的操作步驟 */}
                     <div className="bg-slate-900/60 border border-slate-700 rounded-xl p-4 flex flex-col gap-3 text-xs text-slate-300 leading-relaxed">
-                        <h3 className="font-bold text-amber-400 text-sm">🧭 操作說明：三個分頁怎麼用</h3>
+                        <h3 className="font-bold text-amber-400 text-sm flex items-center gap-1.5"><CompassIcon size={14} />操作說明：三個分頁怎麼用</h3>
                         {[
                             ["訊息發送", ["按「輸出Excel 範本」，照欄位填好成績後上傳。", "選月份、訊息內容和篩選條件，必要時填署名。", "在右邊按「複製訊息」逐一傳給家長，傳過的會標記「已傳送」。"]],
-                            ["班級進度", ["每完成一週就點色塊打勾；可新增班級、修改排程內容。", "按「新增活動」可另外開一套排程；點活動標題可收合。", "「資料發放與回收」記錄各班回條、傳單的狀態。", "要跨電腦看同一份進度時，再開啟同步。"]],
+                            ["班級進度", ["每完成一週就點色塊打勾；可新增班級、修改排程內容。", "按「新增排程」可另外開一套；點排程標題可收合，結束的按「封存排程」。", "「資料發放與回收」記錄各班回條、傳單的狀態。", "要跨電腦看同一份進度時，再開啟同步。"]],
                             ["名單對照", ["放入實際名單和資料庫名單。", "先看「有問題」的學生，查學號、在「修正後」欄修改或新增學生。", "按「匯出 Excel」，要回頭修改就用下方歷史紀錄的「載回修改」。"]]
                         ].map(([tab, steps]) => (
                             <div key={tab}>
@@ -2440,10 +2530,10 @@ function HelpModal({ onClose }) {
                     {/* 區塊二：可搜尋＋摺疊展開 (Accordion) 常見問題 */}
                     <div className="flex flex-col gap-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <h3 className="font-bold text-slate-200 text-sm">❓ 常見問題排查（點擊展開解答）</h3>
+                            <h3 className="font-bold text-slate-200 text-sm flex items-center gap-1.5"><HelpIcon size={14} />常見問題排查（點擊展開解答）</h3>
                             <input
                                 type="text"
-                                placeholder="🔍 輸入關鍵字搜尋問題（如：分數、換電腦、複製）..."
+                                placeholder="輸入關鍵字搜尋問題（如：分數、換電腦、複製）..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 className="bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 outline-none focus:border-amber-500 w-full sm:w-64"
@@ -2475,9 +2565,7 @@ function HelpModal({ onClose }) {
                                                 className="w-full text-left p-3.5 flex items-center justify-between gap-3 text-xs font-bold text-slate-100"
                                             >
                                                 <span>{item.q}</span>
-                                                <span className={`text-amber-400 transition-transform duration-200 shrink-0 ${isOpen ? "rotate-180" : ""}`}>
-                                                    ▼
-                                                </span>
+                                                <span className={`text-amber-400 transition-transform duration-200 shrink-0 ${isOpen ? "rotate-180" : ""}`}><ChevronDownIcon size={14} /></span>
                                             </button>
                                             {isOpen && (
                                                 <div className="px-3.5 pb-3.5 pt-1 text-xs text-slate-300 leading-relaxed border-t border-slate-800/80">
@@ -2494,7 +2582,7 @@ function HelpModal({ onClose }) {
 
                     {/* 區塊三：Excel 欄位對照表與版本亮點 */}
                     <div className="bg-slate-900/60 border border-slate-700 rounded-xl p-4 flex flex-col gap-2 text-xs text-slate-300">
-                        <h3 className="font-bold text-amber-400 text-sm">📊 Excel 欄位對照與功能說明</h3>
+                        <h3 className="font-bold text-amber-400 text-sm flex items-center gap-1.5"><ChartIcon size={14} />Excel 欄位對照與功能說明</h3>
                         <p>• <b>學號/項次</b>：請命名為 <code className="text-amber-300">studentMec</code></p>
                         <p>• <b>姓名欄位</b>：請命名為 <code className="text-amber-300">studentName</code>（英文名可選填 <code className="text-amber-300">englishName</code>）</p>
                         <p>• <b>班級欄位</b>：請命名為 <code className="text-amber-300">class</code>（需與「群組與模板管理」設定的班級群組名稱一致）</p>
@@ -2506,7 +2594,7 @@ function HelpModal({ onClose }) {
 
                 {/* 底部關閉按鈕 */}
                 <div className="p-4 border-t border-slate-700 bg-slate-900 flex justify-between items-center shrink-0">
-                    <span className="text-xs text-slate-500">智慧批次模板生成小工具 • Web Edition {APP_VERSION}</span>
+                    <span className="text-xs text-slate-500">輔導小工具 • Web Edition {APP_VERSION}</span>
                     <button
                         onClick={onClose}
                         className="px-6 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 text-sm font-bold transition-colors"
@@ -2522,37 +2610,42 @@ function HelpModal({ onClose }) {
 // --- 聚光燈引導式教學彈窗組件 ---
 const PROGRESS_TOUR_STEPS = [
     {
-        targetId: "tour-step-sync", icon: "🔄", title: "第一步：跨電腦同步（選用）",
+        targetId: "tour-step-sync", icon: <RotateCwIcon size={22} className="text-amber-400" />, title: "第一步：跨電腦同步（選用）",
         desc: "不設定時，紀錄只存在這台電腦。按「同步設定」貼上 Apps Script 網址與密碼，換電腦就能看到同一份進度。",
         tip: "只同步班級排程、完成打勾與資料發放狀態，不含學生個資。第一台請用資料最正確的電腦連線。"
     },
     {
-        targetId: "tour-step-schedule-row", icon: "📅", title: "第二步：勾選每週進度",
-        desc: "每班一列，每個色塊代表一週。完成就點一下打勾，再點一次取消；左邊可以改第一週日期，按 ✕ 再確認可刪除班級。",
+        targetId: "tour-step-schedule-row", icon: <CalendarIcon size={22} className="text-amber-400" />, title: "第二步：勾選每週進度",
+        desc: "每班一列，每個色塊代表一週。完成就點一下打勾，再點一次取消；左邊可以改第一週日期，按叉叉再確認可刪除班級。",
         tip: "滑鼠停在色塊上可看該週工作。白線是今天，紅線是試用期限。"
     },
     {
-        targetId: "tour-step-add-class", icon: "➕", title: "第三步：新增班級",
+        targetId: "tour-step-add-class", icon: <PlusIcon size={22} className="text-amber-400" />, title: "第三步：新增班級",
         desc: "輸入班級名稱、選 300 段以下或以上、填第一週日期，再按「加入排程」。",
         tip: "新班級也會自動出現在下面的資料發放表。"
     },
     {
-        targetId: "tour-step-plan", icon: "✏️", title: "第四步：自訂排程內容",
-        desc: "展開後可以改排程名稱、期限和每週工作，也能加減週數、新增或刪除分組、把班級移到別組。班級名稱直接在排程左邊點了改。",
+        targetId: "tour-step-plan", icon: <EditIcon size={22} className="text-amber-400" />, title: "第四步：自訂排程內容",
+        desc: "按「自訂排程內容」可以改排程名稱、期限和每週工作，也能加減週數、新增或刪除分組、把班級移到別組。班級名稱直接在排程左邊點了改。",
         tip: "輸入完點其他地方就會儲存。"
     },
     {
-        targetId: "tour-step-progress-history", icon: "🕘", title: "第五步：歷史紀錄",
+        targetId: "tour-step-progress-history", icon: <HistoryIcon size={22} className="text-amber-400" />, title: "第五步：排程紀錄",
         desc: "修改前的版本會自動保留，也可以加備註手動儲存。按「還原」再確認，就回到那個版本。",
-        tip: "歷史紀錄最多 30 筆，只存在這台電腦。"
+        tip: "紀錄最多 30 筆，只存在這台電腦。"
     },
     {
-        targetId: "tour-step-add-material", icon: "📄", title: "第六步：新增要發的資料",
+        targetId: "tour-step-archive", icon: <ArchiveIcon size={22} className="text-amber-400" />, title: "第六步：新增與封存排程",
+        desc: "另一個活動按「新增排程」。結束的活動按「封存排程」收起來，紀錄都會保留，之後可以查看或取消封存。",
+        tip: "封存的排程放在頁面下方。"
+    },
+    {
+        targetId: "tour-step-add-material", icon: <FileIcon size={22} className="text-amber-400" />, title: "第七步：新增要發的資料",
         desc: "輸入回條、傳單或說明書的名稱。需要收回的資料，先勾「需要收回」再按新增。",
         tip: "例如：家長試用回條、AI Speak 方案傳單。"
     },
     {
-        targetId: "tour-step-materials", icon: "✅", title: "第七步：記錄發放與回收",
+        targetId: "tour-step-materials", icon: <CheckCircleIcon size={22} className="text-amber-400" />, title: "第八步：記錄發放與回收",
         desc: "點各班的按鈕切換狀態：未發 → 已發；回條類再點一次是已收齊。班級名稱下面顯示完成幾項。",
         tip: "班級多的時候，表格可以左右捲動。"
     }
@@ -2565,28 +2658,28 @@ function SpotlightTourModal({ onClose, steps }) {
     const tourSteps = steps || [
         {
             targetId: "tour-step-export",
-            icon: "📥",
+            icon: <DownloadIcon size={22} className="text-amber-400" />,
             title: "第一步：一鍵輸出 Excel 範本",
             desc: "第一次使用、還沒有建立成績表嗎？點擊「輸出Excel 範本」，系統會自動下載標準 .xlsx 檔案，並同步複製表頭格式，讓你直接貼上建立學員名單。",
             tip: "提示：範本已內建 studentMec、class、studentName、test_score 與當月 BookScore 欄位。"
         },
         {
             targetId: "tour-step-guide",
-            icon: "📖",
+            icon: <BookOpenIcon size={22} className="text-amber-400" />,
             title: "第二步：隨時查閱操作說明 & Q&A",
             desc: "對變數語法（如 {studentName}、{BookScore}）或篩選規則有疑問時，隨時點擊這裡查看完整圖文說明、版本資訊與常見問題排解。",
             tip: "提示：若遇到 Excel 格式讀取異常，Q&A 區也有提供快速檢查清單。"
         },
         {
             targetId: "tour-step-shortener",
-            icon: "🔗",
+            icon: <LinkIcon size={22} className="text-amber-400" />,
             title: "第三步：內建縮網址 URL 小工具",
             desc: "需要在通知中附上 Google 表單或線上測驗連結嗎？直接貼上長網址並點擊「縮短」，即可一鍵轉換為簡潔短網址並自動複製，還能直接插入訊息模板中。",
             tip: "提示：支援雙重備援機制，縮短後的網址可直接貼入家長通知使用。"
         },
         {
             targetId: "tour-step-history",
-            icon: "💾",
+            icon: <SaveIcon size={22} className="text-amber-400" />,
             title: "第四步：儲存與查閱本機歷史紀錄",
             desc: "批次複製並發送完訊息後，點擊「將結果儲存至歷史紀錄」即可留存當次發送明細；日後需要核對或補發時，點擊「查看本機歷史紀錄」就能隨時調閱。",
             tip: "提示：所有紀錄皆安全儲存在瀏覽器本機空間，不會上傳至外部伺服器。"
@@ -2735,7 +2828,7 @@ function SpotlightTourModal({ onClose, steps }) {
                 {/* 步驟圖示、文字說明與小提示 */}
                 <div className="px-5 py-3 flex flex-col gap-2.5">
                     <div className="flex items-center gap-2.5">
-                        <span className="text-2xl">{current.icon}</span>
+                        <span className="shrink-0">{current.icon}</span>
                         <h3 className="text-base font-bold text-white">{current.title}</h3>
                     </div>
                     <p className="text-xs text-slate-300 leading-relaxed">
@@ -2743,7 +2836,7 @@ function SpotlightTourModal({ onClose, steps }) {
                     </p>
                     {current.tip && (
                         <div className="bg-slate-900/80 border border-amber-500/25 rounded-lg px-3 py-2 text-[11px] text-amber-300/90 leading-relaxed">
-                            💡 {current.tip}
+                            <BulbIcon size={12} className="inline mr-1 align-[-2px]" />{current.tip}
                         </div>
                     )}
                 </div>
@@ -2909,7 +3002,7 @@ function SettingsModal({ standards, templates, onClose, onSave }) {
                     <div className="flex flex-col gap-3">
                         <div className="flex items-center justify-between">
                             <label className="font-bold text-slate-200 flex items-center gap-2">
-                                📊 班級群組區分與達標標準設定：
+                                <ChartIcon size={15} />班級群組區分與達標標準設定：
                             </label>
                             <span className="text-xs text-slate-400">可為不同班級建立獨立群組門檻</span>
                         </div>
@@ -3020,7 +3113,7 @@ function SettingsModal({ standards, templates, onClose, onSave }) {
 
                     {/* 📝 訊息模板管理區 */}
                     <div className="flex flex-col gap-3">
-                        <label className="block font-bold text-slate-200">📝 訊息模板管理區：</label>
+                        <label className="flex items-center gap-2 font-bold text-slate-200"><EditIcon size={15} />訊息模板管理區：</label>
                         <div className="flex flex-col md:flex-row gap-4 h-auto md:h-64">
                             <div className="w-full md:w-1/3 h-32 md:h-auto border border-slate-700 rounded-lg overflow-y-auto custom-scrollbar bg-slate-900/50 p-2">
                                 {Object.keys(localTpls).map(name => (

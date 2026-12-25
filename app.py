@@ -83,7 +83,7 @@ class HelpDialog(QDialog):
 
         header_label = QLabel(
             f"<div style='background-color:#1e293b; color:#f8fafc; padding:12px; border-radius:6px;'>"
-            f"<b style='font-size:15px; color:#fbbf24;'>📌 批次模板生成小工具 {APP_VERSION} (Python PyQt6 桌面版)</b><br>"
+            f"<b style='font-size:15px; color:#fbbf24;'>📌 輔導小工具 {APP_VERSION} (Python PyQt6 桌面版)</b><br>"
             f"<span style='font-size:12px; color:#cbd5e1;'>v3.0.0 更新：修正匯入與傳送標記問題，新增缺席關懷與閱讀提醒範本。班級進度與名單對照功能僅網頁版提供。</span>"
             f"</div>"
         )
@@ -562,7 +562,7 @@ class BatchProcessThread(QThread):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"批次模板生成小工具 {APP_VERSION}")
+        self.setWindowTitle(f"輔導小工具 {APP_VERSION}")
         self.resize(1360, 820)
         
         if os.path.exists("icon.png"):
@@ -607,7 +607,7 @@ class MainWindow(QMainWindow):
 
         # --- 頂部標題與快速匯出列 ---
         top_bar = QHBoxLayout()
-        title_lbl = QLabel(f"<b style='font-size:16px;'>🍎 批次模板生成小工具</b> <span style='background-color:#fef3c7; color:#92400e; padding:2px 8px; border-radius:8px; font-weight:bold; font-size:12px;'>{APP_VERSION}</span>")
+        title_lbl = QLabel(f"<b style='font-size:16px;'>🍎 輔導小工具</b> <span style='background-color:#fef3c7; color:#92400e; padding:2px 8px; border-radius:8px; font-weight:bold; font-size:12px;'>{APP_VERSION}</span>")
         top_bar.addWidget(title_lbl)
         top_bar.addStretch()
 

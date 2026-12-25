@@ -1,6 +1,6 @@
-# 🍎 [批次模板生成小工具](https://iristsai6.github.io/message_tool/)
+# 🍎 [輔導小工具](https://iristsai6.github.io/message_tool/)
 
-![Version](https://img.shields.io/badge/version-3.0.3-amber)
+![Version](https://img.shields.io/badge/version-3.0.4-amber)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Desktop-slate)
 
@@ -11,6 +11,12 @@
 ---
 
 ## ✨ 核心特色與功能 
+
+*v3.0.4*（網頁版小幅更新）
+
+- 工具改名為「輔導小工具」。
+- **📅 班級進度**：每個排程下方有「新增排程」「自訂排程內容」「排程紀錄」「封存排程」；封存後資料保留，可查看或取消封存。
+- 網頁版介面圖示統一改為線條風格（訊息模板裡給家長的表情符號不變）。
 
 *v3.0.3*（網頁版小幅更新）
 
