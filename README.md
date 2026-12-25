@@ -1,6 +1,6 @@
 # 🍎 [輔導小工具](https://iristsai6.github.io/message_tool/)
 
-![Version](https://img.shields.io/badge/version-3.0.4-amber)
+![Version](https://img.shields.io/badge/version-3.0.5-amber)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Desktop-slate)
 
@@ -11,6 +11,10 @@
 ---
 
 ## ✨ 核心特色與功能 
+
+*v3.0.5*（網頁版小幅更新）
+
+- **📅 班級進度**：新增班級可以打勾一次加多班，也可以手動輸入。
 
 *v3.0.4*（網頁版小幅更新）
 
