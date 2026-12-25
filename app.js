@@ -2325,7 +2325,13 @@ function App() {
                     
                     {/* 模板選擇與編輯 */}
                     <div className="flex flex-col gap-2">
-                        <label className="font-bold text-slate-300">選一則訊息，可直接修改文字</label>
+                        <div className="flex items-center justify-between gap-2">
+                            <label className="font-bold text-slate-300">選一則訊息，可直接修改文字</label>
+                            <button type="button" onClick={() => setShowSettings("templates")}
+                                className="shrink-0 flex items-center gap-1 text-xs font-bold text-amber-300 border border-amber-500/40 rounded px-2 py-1 hover:bg-amber-500/10">
+                                <EditIcon size={12} />管理模板
+                            </button>
+                        </div>
                         <select 
                             className="bg-slate-800 border border-slate-600 rounded-lg p-2 text-slate-200 outline-none focus:border-amber-500"
                             value={currentTemplateName}
@@ -2777,6 +2783,7 @@ function App() {
             {/* 設定 Modal */}
             {showSettings && (
                 <SettingsModal 
+                    startTemplate={showSettings === "templates" ? currentTemplateName : null}
                     baseClasses={baseClasses}
                     classEdits={classEdits}
                     onSaveClasses={(next) => { setClassEdits(next); localStorage.setItem(CLASS_EDITS_KEY, JSON.stringify(next)); }}
@@ -3367,7 +3374,7 @@ function SpotlightTourModal({ onClose, steps }) {
 }
 
 // --- 設定對話框組件 ---
-function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveClasses, onClose, onSave }) {
+function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveClasses, onClose, onSave, startTemplate }) {
     const [edits, setEdits] = useState(classEdits);
     const [classDraft, setClassDraft] = useState({});
     const membersOf = (key) => isLevelKey(key) ? applyClassEdits([...baseClasses, ...groupList.filter(g => !isLevelKey(g.className)).map(g => g.className)], edits).filter(c => levelIn(c, edits.levels) === Number(key) && classKey(c) !== key) : [];
@@ -3398,9 +3405,12 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
     const [newBookScore, setNewBookScore] = useState("6");
 
     const [localTpls, setLocalTpls] = useState(templates);
-    const [selectedTpl, setSelectedTpl] = useState(Object.keys(templates)[0] || "");
-    const [tplNameInput, setTplNameInput] = useState(Object.keys(templates)[0] || "");
-    const [tplContentInput, setTplContentInput] = useState(templates[Object.keys(templates)[0]] || "");
+    const firstTpl = templates[startTemplate] !== undefined ? startTemplate : Object.keys(templates)[0] || "";
+    const [selectedTpl, setSelectedTpl] = useState(firstTpl);
+    const [tplNameInput, setTplNameInput] = useState(firstTpl);
+    // 從「管理模板」進來的，直接捲到訊息模板管理區
+    useEffect(() => { if (startTemplate) document.getElementById("tpl-manager")?.scrollIntoView({ block: "center" }); }, []);
+    const [tplContentInput, setTplContentInput] = useState(templates[firstTpl] || "");
 
     // 最上面那排打的代碼含等級（如 250 SA）時，對應到下面那張等級卡片
     const levelCard = (name) => {
@@ -3714,7 +3724,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                     <hr className="border-slate-700"/>
 
                     {/* 📝 訊息模板管理區 */}
-                    <div className="flex flex-col gap-3">
+                    <div id="tpl-manager" className="flex flex-col gap-3">
                         <label className="flex items-center gap-2 font-bold text-slate-200"><EditIcon size={15} />訊息模板管理區：</label>
                         <div className="flex flex-col md:flex-row gap-4 h-auto md:h-64">
                             <div className="w-full md:w-1/3 h-32 md:h-auto border border-slate-700 rounded-lg overflow-y-auto custom-scrollbar bg-slate-900/50 p-2">
