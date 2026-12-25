@@ -3304,7 +3304,6 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
     );
 
     const [newClassName, setNewClassName] = useState("");
-    const [newGroupNote, setNewGroupNote] = useState("");
     const [newTestScore, setNewTestScore] = useState("85");
     const [newBookScore, setNewBookScore] = useState("6");
 
@@ -3329,12 +3328,10 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
     const handleAddGroup = () => {
         const cls = newClassName.trim().toUpperCase();
         if (target) {
-            const note = newGroupNote.trim();
             if (classKey(cls) === target.className) {
                 // 只打等級數字：修改這個等級的標準
                 handleUpdateGroupField(target.id, 'test', newTestScore);
                 handleUpdateGroupField(target.id, 'book', newBookScore);
-                if (note) handleUpdateGroupField(target.id, 'groupNote', `${target.className} 等級（${note}）`);
             } else {
                 // 打班級代碼：分數跟等級不同時，只記在這一個班
                 const name = cls.replace(/^(\d{3})\s*/, "$1 ");
@@ -3343,11 +3340,10 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                 setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)) }));
                 setGroupList(prev => [
                     ...prev.filter(g => isLevelKey(g.className) || classKey(g.className) !== classKey(name)),
-                    ...(differs ? [{ id: Date.now(), className: name, groupNote: note || `${name} 單獨標準`, test, book }] : [])
+                    ...(differs ? [{ id: Date.now(), className: name, groupNote: `${name} 單獨標準`, test, book }] : [])
                 ]);
             }
             setNewClassName("");
-            setNewGroupNote("");
             return;
         }
         if (!cls) {
@@ -3363,13 +3359,12 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
             {
                 id: Date.now(),
                 className: cls,
-                groupNote: newGroupNote.trim() || `${cls} 班級群組`,
+                groupNote: `${cls} 班級群組`,
                 test: parseFloat(newTestScore) || 0,
                 book: parseFloat(newBookScore) || 0
             }
         ]);
         setNewClassName("");
-        setNewGroupNote("");
     };
 
     const handleUpdateGroupField = (id, field, value) => {
@@ -3456,16 +3451,6 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                     className="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-amber-500"
                                     value={newClassName}
                                     onChange={(e) => handleRowName(e.target.value)}
-                                />
-                            </div>
-                            <div className="w-full sm:w-1/3">
-                                <label className="block text-[11px] text-slate-400 mb-1">群組備註名稱 (選填)</label>
-                                <input 
-                                    type="text" 
-                                    placeholder="例如: 週六高階班" 
-                                    className="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-slate-200 outline-none focus:border-amber-500"
-                                    value={newGroupNote}
-                                    onChange={(e) => setNewGroupNote(e.target.value)}
                                 />
                             </div>
                             <div className="w-full sm:w-1/6">
