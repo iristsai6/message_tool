@@ -789,31 +789,42 @@ function App() {
                         <button type="button" onClick={() => setShowLevels(!showLevels)} aria-expanded={showLevels || showTour}
                             className="flex items-center gap-1.5 text-sm text-slate-300 hover:text-amber-300 text-left">
                             <span aria-hidden="true">{showLevels || showTour ? "▾" : "▸"}</span>各等級小考／小說標準
-                            {todayClass && !showLevels && <span className="text-amber-400 font-semibold">（已選 {todayClass}）</span>}
                         </button>
                         <div className={showLevels || showTour ? "flex flex-col gap-2" : "hidden"}>
-                        <p className="text-xs text-slate-400">點一列，下面的小考／小說標準會自動帶入。</p>
+                        <p className="text-xs text-slate-400">只供查看；要帶入分數請用下面的「選擇班級」。</p>
                         {/* 每一列是一個等級：小考、小說標準和時事備註 */}
                         <div className="flex flex-col gap-1 bg-slate-900/60 p-2 rounded-lg border border-slate-700/80">
                             {groupKeys.map(key => {
                                 const val = standards[key];
                                 const extra = ((val.groupName || "").match(/（(.+)）/) || [])[1];
                                 return (
-                                    <button type="button" key={key} aria-pressed={todayClass === key} onClick={() => { setTodayClass(key); setDefaultTest(String(val.test)); setDefaultBook(String(val.book)); }}
-                                        className={`flex items-center gap-2 text-left text-xs rounded-md px-1.5 py-1 border ${todayClass === key ? "border-amber-400 bg-amber-500/15" : "border-transparent hover:border-slate-600"}`}>
+                                    <div key={key} className="flex items-center gap-2 text-xs px-1.5 py-1">
                                         <strong className="text-amber-400 w-14 shrink-0">{key}</strong>
                                         <span className="text-slate-200 w-16 shrink-0">小考 {val.test}</span>
                                         <span className="text-slate-200 w-16 shrink-0">小說 {val.book}</span>
                                         <span className="text-slate-400">{extra}</span>
-                                    </button>
+                                    </div>
                                 );
                             })}
                         </div>
                         </div>
                         
-                        <div className="flex items-center justify-between gap-2">
-                            <label className="text-sm text-slate-300">對應讀本月份:</label>
-                            <select 
+                        <div className="grid grid-cols-2 gap-2">
+                        <div className="flex flex-col gap-1 min-w-0">
+                            <label htmlFor="today-class" className="text-sm text-slate-300">選擇班級:</label>
+                            <select id="today-class" value={todayClass}
+                                onChange={(e) => {
+                                    setTodayClass(e.target.value);
+                                    if (!e.target.value) { setDefaultTest("85"); setDefaultBook("6"); }
+                                }}
+                                className="bg-slate-700 border border-slate-600 rounded-lg p-1.5 px-3 outline-none text-sm font-semibold text-amber-400">
+                                <option value="">請選擇</option>
+                                {allClasses.filter(inBranch).map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                        </div>
+                        <div className="flex flex-col gap-1 min-w-0">
+                            <label htmlFor="book-month" className="text-sm text-slate-300">對應讀本月份:</label>
+                            <select id="book-month"
                                 className="bg-slate-700 border border-slate-600 rounded-lg p-1.5 px-3 outline-none text-sm font-semibold text-amber-400"
                                 value={month} onChange={e => setMonth(e.target.value)}
                             >
@@ -822,6 +833,11 @@ function App() {
                                 ))}
                             </select>
                         </div>
+                        </div>
+                        {todayClass && (() => {
+                            const note = ((findStandard(standards, todayClass, classEdits.levels)?.groupName || "").match(/（(.+)）/) || [])[1];
+                            return note ? <p className="text-xs text-slate-400 -mt-2">{note}</p> : null;
+                        })()}
 
                         <div className="flex items-center gap-2">
                             <label className="text-xs text-slate-400 whitespace-nowrap">預設小考:</label>
