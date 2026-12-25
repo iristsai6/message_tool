@@ -1,6 +1,6 @@
 # 🍎 [輔導小工具](https://iristsai6.github.io/message_tool/)
 
-![Version](https://img.shields.io/badge/version-3.1.5-amber)
+![Version](https://img.shields.io/badge/version-3.1.6-amber)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Desktop-slate)
 
@@ -24,11 +24,14 @@
 
 ## ✨ 核心特色與功能 
 
+*v3.1.6*（網頁版小幅更新）
+- 移除 W2B、TS 兩組預設標準。
+
 *v3.1.5*（網頁版小幅更新）
 - 450 等級的小考標準改為 85 分。
 
 *v3.1.4*（網頁版小幅更新）
-- 預設達標標準改成各等級（W2B、TS、100～450），班級名稱裡有等級就自動套用。
+- 預設達標標準改成各等級（100～450），班級名稱裡有等級就自動套用。
 
 *v3.1.3*（網頁版小幅更新）
 - 圖文教學與名單對照小提示加入查學號、查小說分數的示範圖；補上請假補課通知教學。
