@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.1.6";
+const APP_VERSION = "v3.1.7";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -2059,12 +2059,15 @@ function App() {
 
     // 請假通知：模板裡有 {補課連結} 就顯示側欄設定，不需要上傳 Excel
     const isLeaveTemplate = templateText.includes("{補課連結}");
-    // 「150 TH」和「150TH」視為同一班，只留排程上的寫法
-    const leaveClasses = isLeaveTemplate ? [...new Map([
+    // 班級清單（排程＋自己新增的群組），依等級由低到高排；「150 TH」和「150TH」視為同一班
+    const levelOf = (c) => Number((classKey(c).match(/\d{3}/) || [999])[0]);
+    const allClasses = [...new Map([
         ...Object.keys(standards).filter(k => !isLevelKey(k)),
         ...readJson(SCHEDULE_KEY, DEFAULT_SCHEDULE).map(r => r.name),
         ...readJson(EXTRA_KEY, []).flatMap(a => (a.schedule || []).map(r => r.name))
-    ].map(c => [c.replace(/\s/g, "").toUpperCase(), c])).values()] : [];
+    ].map(c => [classKey(c), c])).values()].sort((a, b) => levelOf(a) - levelOf(b));
+    const leaveClasses = isLeaveTemplate ? allClasses : [];
+    const groupKeys = Object.keys(standards).sort((a, b) => levelOf(a) - levelOf(b));
     const leaveReady = leaveClass.trim() && leaveDate && shortUrl;
     const leaveMessage = templateText
         .split("{日期}").join(formatLeaveDate(leaveDate) || "{日期}")
@@ -2326,17 +2329,23 @@ function App() {
                             </button>
                         </div>
 
-                        {/* 目前已設定的班級群組預覽標籤 */}
-                        <div className="flex flex-wrap gap-1.5 bg-slate-900/60 p-2 rounded-lg border border-slate-700/80">
-                            {Object.entries(standards).map(([cls, val]) => (
-                                <span key={cls} className="text-[11px] bg-slate-800 border border-slate-600 text-slate-300 px-2 py-0.5 rounded-md flex items-center gap-1">
-                                    <strong className="text-amber-400">{cls}</strong>
-                                    <span className="text-slate-400">({val.test}/{val.book}){((val.groupName || "").match(/（(.+)）/) || [])[1] && `・${val.groupName.match(/（(.+)）/)[1]}`}</span>
-                                </span>
-                            ))}
+                        {/* 依等級排列：每一列是一個等級的標準和它的班級 */}
+                        <div className="flex flex-col gap-1 bg-slate-900/60 p-2 rounded-lg border border-slate-700/80">
+                            {groupKeys.map(key => {
+                                const val = standards[key];
+                                const extra = ((val.groupName || "").match(/（(.+)）/) || [])[1];
+                                const members = isLevelKey(key) ? allClasses.filter(c => levelOf(c) === Number(key) && !standards[c]) : [];
+                                return (
+                                    <div key={key} className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                        <strong className="text-amber-400 w-12 shrink-0">{key}</strong>
+                                        <span className="text-slate-400 shrink-0">({val.test}/{val.book}){extra && `・${extra}`}</span>
+                                        {members.map(c => <span key={c} className="bg-slate-800 border border-slate-600 text-slate-200 px-1.5 py-0.5 rounded-md">{c}</span>)}
+                                    </div>
+                                );
+                            })}
                             <button 
                                 onClick={() => setShowSettings(true)}
-                                className="text-[11px] text-amber-400 hover:underline px-1.5 py-0.5 font-semibold"
+                                className="text-[11px] text-amber-400 hover:underline px-1.5 py-0.5 font-semibold self-start"
                             >
                                 + 新增群組
                             </button>
