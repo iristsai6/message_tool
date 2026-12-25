@@ -1,6 +1,6 @@
 # 🍎 [輔導小工具](https://iristsai6.github.io/message_tool/)
 
-![Version](https://img.shields.io/badge/version-3.0.7-amber)
+![Version](https://img.shields.io/badge/version-3.1.0-amber)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Desktop-slate)
 
@@ -23,6 +23,9 @@
 ---
 
 ## ✨ 核心特色與功能 
+
+*v3.1.0*（網頁版）
+- 版本號改為滿十進位（3.0.10 之後是 3.1.0）。
 
 *v3.0.10*（網頁版小幅更新）
 - 班級進度的功能導覽會自動展開第一個排程（AI Speak 導入排程）再說明。
