@@ -690,6 +690,13 @@ function App() {
                                 <FileIcon size={14} /> 管理模板
                             </button>
                         </div>
+                        {/* 署名 */}
+                        <label className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex items-center gap-2 text-sm">
+                            <span className="shrink-0 text-slate-300">署名　by</span>
+                            <input value={signature} placeholder="你的名字（留空就不加）"
+                                onChange={(e) => { setSignature(e.target.value); localStorage.setItem('app_signature', e.target.value); }}
+                                className="flex-1 min-w-0 bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+                        </label>
                         <select 
                             className="bg-slate-800 border border-slate-600 rounded-lg p-2 text-slate-200 outline-none focus:border-amber-500"
                             value={currentTemplateName}
@@ -764,14 +771,6 @@ function App() {
                             </div>
                         )}
                     </div>
-
-                    {/* 署名 */}
-                    <label className="bg-slate-800 border border-slate-700 rounded-xl p-3 flex items-center gap-2 text-sm">
-                        <span className="shrink-0 text-slate-300">署名　by</span>
-                        <input value={signature} placeholder="你的名字（留空就不加）"
-                            onChange={(e) => { setSignature(e.target.value); localStorage.setItem('app_signature', e.target.value); }}
-                            className="flex-1 min-w-0 bg-slate-900 border border-slate-600 rounded px-2 py-1" />
-                    </label>
 
                     {/* 參數設定區 */}
                     <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col gap-3.5">
