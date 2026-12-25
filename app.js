@@ -2390,6 +2390,7 @@ function App() {
 
                         {bookColumnWarning && <p className="text-xs text-rose-400 leading-relaxed"><AlertIcon size={13} className="inline mr-1 align-[-2px]" />{bookColumnWarning}</p>}
                         <div className={showParams || showTour ? "flex flex-col gap-3.5" : "hidden"}>
+                        <p className="text-xs text-slate-400">點班級＝今天帶的班，下面的小考／小說標準會自動帶入。</p>
                         {/* 依等級排列：每一列是一個等級的標準和它的班級 */}
                         <div className="flex flex-col gap-1 bg-slate-900/60 p-2 rounded-lg border border-slate-700/80">
                             {groupKeys.map(key => {
@@ -2400,7 +2401,7 @@ function App() {
                                     <div key={key} className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                         <strong className="text-amber-400 w-12 shrink-0">{key}</strong>
                                         <span className="text-slate-400 shrink-0">({val.test}/{val.book}){extra && `・${extra}`}</span>
-                                        {byBranch(members, classEdits).map(([c, b], i, all) => <React.Fragment key={c}>{b && b !== builtinBranch(0, classEdits) && b !== all[i - 1]?.[1] && <span className="w-full text-amber-300 font-bold">{b}：</span>}<span className={`border px-1.5 py-0.5 rounded-md ${ownStandard(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownStandard(c) && `（${ownStandard(c).test}/${ownStandard(c).book}）`}</span></React.Fragment>)}
+                                        {byBranch(members, classEdits).map(([c, b], i, all) => <React.Fragment key={c}>{b && b !== builtinBranch(0, classEdits) && b !== all[i - 1]?.[1] && <span className="w-full text-amber-300 font-bold">{b}：</span>}<button type="button" aria-pressed={todayClass === c} onClick={() => { setTodayClass(c); setLeaveClass(c); }} className={`border px-1.5 py-0.5 rounded-md hover:border-amber-400 ${todayClass === c ? "ring-2 ring-amber-400 " : ""}${ownStandard(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownStandard(c) && `（${ownStandard(c).test}/${ownStandard(c).book}）`}</button></React.Fragment>)}
                                     </div>
                                 );
                             })}
@@ -2424,14 +2425,6 @@ function App() {
                             </select>
                         </div>
 
-                        <label className="flex items-center justify-between gap-2 text-sm text-slate-300">
-                            今天帶的班級:
-                            <select aria-label="今天帶的班級" value={todayClass} onChange={(e) => { setTodayClass(e.target.value); setLeaveClass(e.target.value); }}
-                                className="bg-slate-700 border border-slate-600 rounded-lg p-1.5 px-3 outline-none text-sm font-semibold text-amber-400">
-                                <option value="">請選擇</option>
-                                {allClasses.filter(inBranch).map(c => <option key={c} value={c}>{c}</option>)}
-                            </select>
-                        </label>
                         <div className="flex items-center gap-2">
                             <label className="text-xs text-slate-400 whitespace-nowrap">預設小考:</label>
                             <input type="number" className="bg-slate-700 border border-slate-600 rounded-lg p-1.5 w-full outline-none text-sm text-center" value={defaultTest} onChange={e => setDefaultTest(e.target.value)} />
