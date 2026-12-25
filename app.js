@@ -1647,6 +1647,7 @@ function App() {
     const [month, setMonth] = useState(() => String(new Date().getMonth() + 1)); // 預設為電腦目前的月份，可手動改
     const [defaultTest, setDefaultTest] = useState("85");
     const [defaultBook, setDefaultBook] = useState("6");
+    const [todayClass, setTodayClass] = useState("");
     
     const [isBroadcast, setIsBroadcast] = useState(false);
     const [filterTest, setFilterTest] = useState(false);
@@ -2000,6 +2001,14 @@ function App() {
     const activeBranch = branchList.includes(branchFilter) ? branchFilter : "";
     const inBranch = (cls) => !activeBranch || branchOf(cls, classEdits) === activeBranch;
     const branchResults = results.filter(r => inBranch(r.studentClass));
+
+    // 選了今天帶的班級，下面的小考／小說標準自動帶入
+    useEffect(() => {
+        if (!todayClass) return;
+        const std = findStandard(standards, todayClass, classEdits.levels);
+        if (std.test !== undefined) setDefaultTest(String(std.test));
+        if (std.book !== undefined) setDefaultBook(String(std.book));
+    }, [todayClass, standards, classEdits]);
 
     // 依班級群組區分顯示的篩選清單
     const availableClassGroups = useMemo(() => {
@@ -2415,6 +2424,14 @@ function App() {
                             </select>
                         </div>
 
+                        <label className="flex items-center justify-between gap-2 text-sm text-slate-300">
+                            今天帶的班級:
+                            <select aria-label="今天帶的班級" value={todayClass} onChange={(e) => { setTodayClass(e.target.value); setLeaveClass(e.target.value); }}
+                                className="bg-slate-700 border border-slate-600 rounded-lg p-1.5 px-3 outline-none text-sm font-semibold text-amber-400">
+                                <option value="">請選擇</option>
+                                {allClasses.filter(inBranch).map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                        </label>
                         <div className="flex items-center gap-2">
                             <label className="text-xs text-slate-400 whitespace-nowrap">預設小考:</label>
                             <input type="number" className="bg-slate-700 border border-slate-600 rounded-lg p-1.5 w-full outline-none text-sm text-center" value={defaultTest} onChange={e => setDefaultTest(e.target.value)} />
