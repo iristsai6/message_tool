@@ -51,6 +51,12 @@ const defaultStandards = {
 };
 const classKey = (name) => String(name).replace(/\s/g, "").toUpperCase();
 const isLevelKey = (name) => /^\d{3}$/.test(classKey(name));
+const levelOf = (c) => Number((classKey(c).match(/\d{3}/) || [999])[0]);
+// 在群組管理手動增減的班級；只影響清單，不會動到班級進度的紀錄
+const CLASS_EDITS_KEY = 'app_class_edits';
+const applyClassEdits = (list, edits) => [...new Map([...list, ...edits.added].map(c => [classKey(c), c])).values()]
+    .filter(c => !edits.removed.includes(classKey(c)))
+    .sort((a, b) => levelOf(a) - levelOf(b));
 const findStandard = (standards, className) => {
     const cls = classKey(className);
     const level = (cls.match(/\d{3}/) || [])[0];
@@ -2060,12 +2066,13 @@ function App() {
     // 請假通知：模板裡有 {補課連結} 就顯示側欄設定，不需要上傳 Excel
     const isLeaveTemplate = templateText.includes("{補課連結}");
     // 班級清單（排程＋自己新增的群組），依等級由低到高排；「150 TH」和「150TH」視為同一班
-    const levelOf = (c) => Number((classKey(c).match(/\d{3}/) || [999])[0]);
-    const allClasses = [...new Map([
+    const [classEdits, setClassEdits] = useState(() => { try { return JSON.parse(localStorage.getItem(CLASS_EDITS_KEY)) || { added: [], removed: [] }; } catch (e) { return { added: [], removed: [] }; } });
+    const baseClasses = [
         ...Object.keys(standards).filter(k => !isLevelKey(k)),
         ...readJson(SCHEDULE_KEY, DEFAULT_SCHEDULE).map(r => r.name),
         ...readJson(EXTRA_KEY, []).flatMap(a => (a.schedule || []).map(r => r.name))
-    ].map(c => [classKey(c), c])).values()].sort((a, b) => levelOf(a) - levelOf(b));
+    ];
+    const allClasses = applyClassEdits(baseClasses, classEdits);
     const leaveClasses = isLeaveTemplate ? allClasses : [];
     const groupKeys = Object.keys(standards).sort((a, b) => levelOf(a) - levelOf(b));
     const membersOf = (key) => isLevelKey(key) ? allClasses.filter(c => levelOf(c) === Number(key) && !standards[c]) : [];
@@ -2677,7 +2684,9 @@ function App() {
             {/* 設定 Modal */}
             {showSettings && (
                 <SettingsModal 
-                    membersOf={membersOf}
+                    baseClasses={baseClasses}
+                    classEdits={classEdits}
+                    onSaveClasses={(next) => { setClassEdits(next); localStorage.setItem(CLASS_EDITS_KEY, JSON.stringify(next)); }}
                     standards={standards} 
                     templates={templates} 
                     onClose={() => setShowSettings(false)} 
@@ -3265,7 +3274,19 @@ function SpotlightTourModal({ onClose, steps }) {
 }
 
 // --- 設定對話框組件 ---
-function SettingsModal({ standards, templates, membersOf, onClose, onSave }) {
+function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveClasses, onClose, onSave }) {
+    const [edits, setEdits] = useState(classEdits);
+    const [classDraft, setClassDraft] = useState({});
+    const membersOf = (key) => isLevelKey(key) ? applyClassEdits(baseClasses, edits).filter(c => levelOf(c) === Number(key) && !standards[c]) : [];
+    const addClass = (level) => {
+        let name = (classDraft[level] || "").trim().toUpperCase();
+        if (!name) return;
+        if (!/\d{3}/.test(name)) name = `${level} ${name}`;
+        if (levelOf(name) !== Number(level)) { alert(`「${name}」不是 ${level} 等級的班級`); return; }
+        setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)) }));
+        setClassDraft({ ...classDraft, [level]: "" });
+    };
+    const removeClass = (name) => setEdits(prev => ({ added: prev.added.filter(c => classKey(c) !== classKey(name)), removed: [...prev.removed, classKey(name)] }));
     const [groupList, setGroupList] = useState(() => 
         Object.entries(standards).map(([cls, val], idx) => ({
             id: Date.now() + idx,
@@ -3360,6 +3381,7 @@ function SettingsModal({ standards, templates, membersOf, onClose, onSave }) {
                 };
             }
         });
+        onSaveClasses(edits);
         onSave(formattedStandards, localTpls);
     };
 
@@ -3458,10 +3480,19 @@ function SettingsModal({ standards, templates, membersOf, onClose, onSave }) {
                                             <TrashIcon size={15} />
                                         </button>
                                     </div>
-                                    {membersOf(grp.className).length > 0 && (
+                                    {isLevelKey(grp.className) && (
                                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                                             <span className="text-slate-400">班級:</span>
-                                            {membersOf(grp.className).map(c => <span key={c} className="bg-slate-800 border border-slate-600 text-slate-200 px-1.5 py-0.5 rounded-md">{c}</span>)}
+                                            {membersOf(grp.className).map(c => (
+                                                <span key={c} className="bg-slate-800 border border-slate-600 text-slate-200 pl-1.5 py-0.5 rounded-md flex items-center">{c}
+                                                    <button type="button" onClick={() => removeClass(c)} aria-label={`刪除班級 ${c}`} className="px-1.5 text-slate-500 hover:text-rose-400">×</button>
+                                                </span>
+                                            ))}
+                                            <input value={classDraft[grp.className] || ""} placeholder={`如 ${grp.className} SA`} aria-label={`新增${grp.className}班級`}
+                                                onChange={(e) => setClassDraft({ ...classDraft, [grp.className]: e.target.value })}
+                                                onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addClass(grp.className); } }}
+                                                className="w-20 bg-slate-800 border border-slate-600 rounded px-1.5 py-0.5 text-white" />
+                                            <button type="button" onClick={() => addClass(grp.className)} className="text-amber-400 font-bold">＋新增</button>
                                         </div>
                                     )}
                                     <div className="flex items-center gap-3 text-xs pt-1 border-t border-slate-800">
