@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.1.5";
+const APP_VERSION = "v3.1.6";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -40,8 +40,6 @@ const CalendarIcon = ({size=16, className=""}) => (<svg width={size} height={siz
 // --- 預設資料 ---
 // 以等級為單位：「350TU」「CC_350TU」都套用 350 的標準；另外新增的完整班級名稱優先
 const defaultStandards = {
-    "W2B": { test: 80, book: 4, groupName: "W2B 等級（小說 4 本）" },
-    "TS": { test: 80, book: 3, groupName: "TS 等級" },
     "100": { test: 90, book: 3, groupName: "100 等級" },
     "150": { test: 90, book: 3.5, groupName: "150 等級（時事 L2）" },
     "200": { test: 90, book: 4, groupName: "200 等級" },
@@ -52,10 +50,10 @@ const defaultStandards = {
     "450": { test: 85, book: 8, groupName: "450 等級" }
 };
 const classKey = (name) => String(name).replace(/\s/g, "").toUpperCase();
-const isLevelKey = (name) => /^(W2B|TS|\d{3})$/.test(classKey(name));
+const isLevelKey = (name) => /^\d{3}$/.test(classKey(name));
 const findStandard = (standards, className) => {
     const cls = classKey(className);
-    const level = (cls.match(/W2B|\d{3}|(?<![A-Z])TS(?![A-Z])/) || [])[0];
+    const level = (cls.match(/\d{3}/) || [])[0];
     const keys = Object.keys(standards);
     const key = keys.find(k => classKey(k) === cls) || keys.find(k => classKey(k) === level);
     return key ? standards[key] : {};
@@ -1731,9 +1729,15 @@ function App() {
                 parsed["450"] = defaultStandards["450"];
                 localStorage.setItem('app_standards', JSON.stringify(parsed));
             }
+            // v3.1.6：拿掉 W2B、TS（之後自己新增的同名群組不受影響）
+            if (!localStorage.getItem('app_no_w2b_ts')) {
+                delete parsed["W2B"]; delete parsed["TS"];
+                localStorage.setItem('app_standards', JSON.stringify(parsed));
+            }
             setStandards(parsed);
         }
         localStorage.setItem('app_450_85', 'true');
+        localStorage.setItem('app_no_w2b_ts', 'true');
         localStorage.setItem('app_level_standards', 'true');
         if (savedTemplates) {
             const parsedTpls = JSON.parse(savedTemplates);
@@ -2708,7 +2712,7 @@ function HelpModal({ onClose }) {
         {
             cat: "訊息發送",
             q: "Q2：為什麼學生明明有成績，卻被誤判為「未達標」？",
-            a: "常見原因有兩個：1. Excel 中的 test_score 或讀本分數欄位留白、輸入全形數字或填入文字（如「缺考」），系統會防呆視為 0 分；2. Excel 的 class 班級名稱裡沒有等級（W2B、TS、100～450），也沒有另外新增同名群組，系統會改套用「預設小考/小說分數」進行篩選。班級名稱含等級（如 350TU）會自動套用該等級標準。"
+            a: "常見原因有兩個：1. Excel 中的 test_score 或讀本分數欄位留白、輸入全形數字或填入文字（如「缺考」），系統會防呆視為 0 分；2. Excel 的 class 班級名稱裡沒有等級（100～450），也沒有另外新增同名群組，系統會改套用「預設小考/小說分數」進行篩選。班級名稱含等級（如 350TU）會自動套用該等級標準。"
         },
         {
             cat: "訊息發送",
