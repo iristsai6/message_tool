@@ -1347,20 +1347,19 @@ function RosterTab() {
                                     {items.length === 0 && <tr><td className="p-3 text-emerald-300" colSpan="4"><CheckIcon size={14} className="inline mr-1 align-[-2px]" />沒有需要處理的項目</td></tr>}
                                     {items.map(({ r, v }) => v ? (
                                         <tr key={v.key} className="border-b border-slate-700/60 bg-amber-500/10">
-                                            <td className="p-3 text-amber-300">手動新增</td>
+                                            <td className="p-3 text-amber-300">手動新增<div className="mt-1"><ConfirmButton label="刪除" title="刪除這位新增的學生" onConfirm={() => setAdded(prev => prev.filter(x => x.key !== v.key))} /></div></td>
                                             <td className="p-3 text-slate-500">—</td>
                                             <td className="p-3 text-slate-500">—</td>
                                             <td className="p-3">
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span>{v.id}</span>{v.id && <CopyButton text={v.id} what="學號" />}<span>{v.name}</span><span className="text-slate-400">{v.en}</span>
                                                     {months.map(m => scoreOf(v, m) && <span key={m} className="text-xs text-slate-400">{m}月小說：{scoreOf(v, m)} <CopyButton text={scoreOf(v, m)} what={`${m}月小說分數`} /></span>)}
-                                                    <ConfirmButton label="刪除" title="刪除這位新增的學生" onConfirm={() => setAdded(prev => prev.filter(x => x.key !== v.key))} />
                                                 </div>
                                             </td>
                                         </tr>
                                     ) : (
                                         <tr key={r.key || `${r.type}-${r.a ? r.a.row : ""}-${r.d ? r.d.row : ""}-${r.note}`} className="border-b border-slate-700/60">
-                                            <td className={`p-3 ${r.type === "一致" ? "text-emerald-300" : "text-rose-300"}`}>{r.type}<div className="text-xs text-slate-400">{r.note}</div></td>
+                                            <td className={`p-3 ${r.type === "一致" ? "text-emerald-300" : "text-rose-300"}`}>{r.type}<div className="text-xs text-slate-400">{r.note}</div><button type="button" onClick={() => setRemoved(prev => [...prev, r])} title="刪除整筆資料，不會匯出" className="mt-1 text-xs text-rose-300 border border-rose-400/40 rounded px-2 py-0.5 hover:bg-rose-500/10">刪除</button></td>
                                             <td className="p-3">{person(r.a, r.type === "資料庫沒有")}</td>
                                             <td className="p-3">{person(r.d)}</td>
                                             <td className="p-3">
@@ -1385,7 +1384,6 @@ function RosterTab() {
                                                             <button type="button" onClick={() => setFix(r, { id: r.d.id, name: r.d.name, en: r.d.en, scores: r.d.scores })} className="text-xs text-sky-300">用資料庫</button>
                                                         </React.Fragment>
                                                     )}
-                                                    <button type="button" onClick={() => setRemoved(prev => [...prev, r])} title="從清單移除，不會匯出" className="text-xs text-rose-300 px-1">刪除</button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -2694,7 +2692,7 @@ function HelpModal({ onClose }) {
         {
             cat: "名單對照",
             q: "Q16：名單對照怎麼快速修改資料？",
-            a: "在「修正後」欄：按 Enter 往下一列，Shift＋Enter 往上一列，Tab 往右一格。不需要輸出的列按「刪除」，按錯可按上方的「復原」。分數旁的「複製」可複製單一分數；表頭的「複製整欄」會依畫面順序複製整欄分數（空白保留），可直接貼到試算表。"
+            a: "在「修正後」欄：按 Enter 往下一列，Shift＋Enter 往上一列，Tab 往右一格。不需要輸出的資料按「結果」欄的「刪除」（整筆移除），按錯可按上方的「復原」。分數旁的「複製」可複製單一分數；表頭的「複製整欄」會依畫面順序複製整欄分數（空白保留），可直接貼到試算表。"
         },
         {
             cat: "名單對照",
