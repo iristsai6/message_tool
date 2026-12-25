@@ -1,6 +1,6 @@
 # 🍎 [輔導小工具](https://iristsai6.github.io/message_tool/)
 
-![Version](https://img.shields.io/badge/version-3.1.2-amber)
+![Version](https://img.shields.io/badge/version-3.1.3-amber)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Desktop-slate)
 
@@ -23,6 +23,9 @@
 ---
 
 ## ✨ 核心特色與功能 
+
+*v3.1.3*（網頁版小幅更新）
+- 圖文教學與名單對照小提示加入查學號、查小說分數的示範圖；補上請假補課通知教學。
 
 *v3.1.2*（網頁版小幅更新）
 - 新增「請假補課通知」模板：日期預設今天、側欄選今日帶班班級、短網址自動套入。
