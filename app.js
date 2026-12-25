@@ -59,11 +59,11 @@ const CLASS_EDITS_KEY = 'app_class_edits';
 const applyClassEdits = (list, edits) => [...new Map([...list, ...edits.added].map(c => [classKey(c), c])).values()]
     .filter(c => !edits.removed.includes(classKey(c)))
     .sort((a, b) => levelOf(a) - levelOf(b));
-// 依分校排序（沒填分校的排前面），換分校時要加小標
+// 依分校排序，光華排前面且不加小標，其他分校才加
 // 名稱帶等級數字的（100 SA、150 TH、250 F）是光華分校；像 SU1D 這種是自由分校；手動填的分校優先
 const BRANCHES = ["光華分校", "自由分校"];
 const branchOf = (c, branches) => branches?.[classKey(c)] || BRANCHES[levelOf(c) === 999 ? 1 : 0];
-const byBranch = (list, branches) => list.map(c => [c, branchOf(c, branches)]).sort((a, b) => a[1].localeCompare(b[1], "zh-Hant"));
+const byBranch = (list, branches) => list.map(c => [c, branchOf(c, branches)]).sort((a, b) => (a[1] !== BRANCHES[0]) - (b[1] !== BRANCHES[0]) || a[1].localeCompare(b[1], "zh-Hant"));
 const findStandard = (standards, className, levels) => {
     const cls = classKey(className);
     const level = (cls.match(/\d{3}/) || [])[0] || levels?.[cls];
@@ -2372,7 +2372,7 @@ function App() {
                                     <div key={key} className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                         <strong className="text-amber-400 w-12 shrink-0">{key}</strong>
                                         <span className="text-slate-400 shrink-0">({val.test}/{val.book}){extra && `・${extra}`}</span>
-                                        {byBranch(members, classEdits.branches).map(([c, b], i, all) => <React.Fragment key={c}>{b && b !== all[i - 1]?.[1] && <span className="w-full text-amber-300 font-bold">{b}：</span>}<span className={`border px-1.5 py-0.5 rounded-md ${ownStandard(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownStandard(c) && `（${ownStandard(c).test}/${ownStandard(c).book}）`}</span></React.Fragment>)}
+                                        {byBranch(members, classEdits.branches).map(([c, b], i, all) => <React.Fragment key={c}>{b && b !== BRANCHES[0] && b !== all[i - 1]?.[1] && <span className="w-full text-amber-300 font-bold">{b}：</span>}<span className={`border px-1.5 py-0.5 rounded-md ${ownStandard(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownStandard(c) && `（${ownStandard(c).test}/${ownStandard(c).book}）`}</span></React.Fragment>)}
                                     </div>
                                 );
                             })}
@@ -3572,7 +3572,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                             <span className="text-slate-400">班級:</span>
                                             {byBranch(membersOf(grp.className), edits.branches).map(([c, b], i, all) => (
                                                 <React.Fragment key={c}>
-                                                {b && b !== all[i - 1]?.[1] && <span className="w-full text-amber-300 font-bold">{b}：</span>}
+                                                {b && b !== BRANCHES[0] && b !== all[i - 1]?.[1] && <span className="w-full text-amber-300 font-bold">{b}：</span>}
                                                 <span key={c} className={`border pl-1.5 py-0.5 rounded-md flex items-center ${ownGroup(c) ? "bg-fuchsia-600 border-fuchsia-300 text-white font-bold" : "bg-slate-800 border-slate-600 text-slate-200"}`}>{c}{ownGroup(c) && `（${ownGroup(c).test}/${ownGroup(c).book}）`}
                                                     <button type="button" onClick={() => removeClass(c)} aria-label={`刪除班級 ${c}`} className={`px-1.5 hover:text-rose-200 ${ownGroup(c) ? "text-white" : "text-slate-500"}`}>×</button>
                                                 </span>
