@@ -87,7 +87,7 @@ const findStandard = (standards, className, levels) => {
 
 const defaultTemplates = {
     "預設英文學習狀況回報": "家長您好，和您分享孩子近期的英文學習狀況。\n\n{姓名}本次小考成績為 {小考分數} 分，目前小說讀本累積 {小說分數} 分。\n\n目前需要加強的是\n\n🔺 {加強項目}。\n\n請協助提醒孩子於下週上課前完成小說閱讀與複習，謝謝您！",
-    "給 GPT 的資料": "中文名：{姓名}\n英文名：{英文名}\n小考分數：{小考分數}\n小說成績：{小說分數}\n單字錯：{單字錯}\n句子錯：{句子錯}\n老師備註：{老師留言}",
+    "給 GPT 的資料": "中文名：{名字}\n英文名：{英文名}\n小考分數：{小考分數}\n小說成績：{小說分數}\n單字錯：{單字錯}\n句子錯：{句子錯}\n老師備註：{老師留言}",
     "群發訊息": "家長您好，提醒您{姓名}本週須參加{班級}大會考唷！逾時十分鐘則不予入場考試!!",
     "短版提醒通知": "家長您好，提醒您孩子本週英文小考成績為 {小考分數} 分，小說分數為 {小說分數} 分，尚未達到班級標準，再請協助提醒孩子完成進度與複習唷！",
     "小說閱讀提醒（留校）": "家長您好～😊\n\n老師近期有觀察到{姓名}的小說閱讀量較不足，希望能協助{姓名}建立更穩定的英文閱讀習慣。\n\n想請問家長，今天下課後方便讓{姓名}留在教室閱讀至晚上 10:00 嗎？我們這邊也會與{姓名}溝通，提醒{姓名}平時要安排固定的閱讀時間，並養成主動還書的習慣。\n\n希望透過老師與家長一起督促，讓{姓名}慢慢提升閱讀量，持續累積英文實力唷！❤️",
@@ -100,7 +100,14 @@ const defaultTemplates = {
 const LEGACY_DEFAULT_TEMPLATE = "家長您好，和您分享孩子近期的英文學習狀況。\n\n{studentName}最近三次小考成績從 70 分、80 分進步到{test_score} 分，單字掌握比之前穩定；課堂上也開始能用完整句子回答問題。\n\n目前需要加強的是\n\n🔺 {加強項目}。\n🔺 閱讀提升一個level的小說。\n🔺 本班講師規定目標，目前累積到{BookScore}分！\n\n另外，本週有一項錄音尚未繳交。\n📍老師檢查方式會先確認完成狀況，再檢查發音與流暢度。\n\n我們已與講師確認，接下來會先帶孩子示範一次故事摘要，與朗讀。請孩子於下週上課前完成小說閱讀及補交錄音。";
 
 // 給老師看的中文標籤；舊的英文代碼仍然可以使用
-const INSERT_TAGS = ["姓名", "英文名", "班級", "小考分數", "小說分數", "單字錯", "句子錯", "加強項目", "老師留言", "日期", "補課連結"];
+// 只取名、不帶姓；複姓整個去掉，非中文姓名原樣保留
+const COMPOUND_SURNAMES = ['歐陽', '司馬', '諸葛', '上官', '司徒', '夏侯', '皇甫', '尉遲', '公孫', '張簡', '張廖', '范姜', '江謝', '翁林'];
+const givenName = (full) => {
+    const name = String(full || '').trim();
+    if (!/^[\u3400-\u9fff○〇OＯ]{2,}$/.test(name) || !/[\u3400-\u9fff]/.test(name)) return name;
+    return name.slice(name.length > 2 && COMPOUND_SURNAMES.includes(name.slice(0, 2)) ? 2 : 1);
+};
+const INSERT_TAGS = ["姓名", "名字", "英文名", "班級", "小考分數", "小說分數", "單字錯", "句子錯", "加強項目", "老師留言", "日期", "補課連結"];
 // 請假通知的日期顯示成 12/25（五）
 const todayInput = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const formatLeaveDate = (v) => { if (!v) return ""; const d = new Date(`${v}T00:00:00`); return `${d.getMonth() + 1}/${d.getDate()}（${"日一二三四五六"[d.getDay()]}）`; };
@@ -1956,6 +1963,7 @@ function App() {
                 let varName = (p1 || p2).trim().toLowerCase();
                 if (varName === '姓名') return studentName;
                 if (varName === '英文名') return englishName;
+                if (varName === '名字') return givenName(studentName);
                 if (varName === '班級') return studentClass;
                 if (varName === '日期') return formatLeaveDate(leaveDate);
                 if (varName === '補課連結') return shortUrl || '{補課連結}';
@@ -2148,7 +2156,7 @@ function App() {
         const bookCol = `BookScore(${month})`;
         // 依訊息框裡用到的標籤決定欄位；篩選名單需要的欄位一定保留
         const tags = [...new Set((toChineseTags(templateText).match(/\{[^{}\n]+\}/g) || []).map(t => t.slice(1, -1).trim()))];
-        const builtIn = ["姓名", "班級", "小考分數", "小說分數", "英文名", "老師留言", "日期", "補課連結"];
+        const builtIn = ["姓名", "名字", "班級", "小考分數", "小說分數", "英文名", "老師留言", "日期", "補課連結"];
         const extraCols = tags.filter(t => !builtIn.includes(t) && !/^(studentmec|class|studentname|englishname|test_score|book_?score.*)$/i.test(t));
         const allRows = [
             {
