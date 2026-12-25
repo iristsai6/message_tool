@@ -1,6 +1,6 @@
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = "v3.0.9";
+const APP_VERSION = "v3.0.10";
 
 // --- SVG 圖示元件 ---
 const SettingsIcon = ({size=24, className=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>);
@@ -654,7 +654,7 @@ function ArchivedList({ items, onUnarchive, onDelete }) {
     );
 }
 
-function ProgressTab() {
+function ProgressTab({ touring }) {
     const { data, change, config, connect, status, refresh } = useSharedProgress();
     const changeMaterials = (fn) => change(d => ({ ...d, materials: fn(d.materials) }));
     const [collapsed, setCollapsed] = useState(() => readJson(COLLAPSED_KEY, []));
@@ -745,7 +745,7 @@ function ProgressTab() {
             )}
             {panel === "archive" && <ArchivedList items={archived} onUnarchive={(id) => setArchived(id, false)} onDelete={removeSchedule} />}
             {active.map(a => (
-                <ScheduleSection key={a.id} plan={a.plan} rows={a.schedule} classOptions={classOptions} open={!collapsed.includes(a.id)} onToggle={() => toggle(a.id)}
+                <ScheduleSection key={a.id} plan={a.plan} rows={a.schedule} classOptions={classOptions} open={!collapsed.includes(a.id) || (touring && a === active[0])} onToggle={() => toggle(a.id)}
                     onChange={changeOne(a.id)} onRename={renameClass(a.id)} onArchive={() => setArchived(a.id, true)} />
             ))}
             <div className="flex flex-wrap items-center gap-3">
@@ -2145,7 +2145,7 @@ function App() {
                 ))}
             </nav>
 
-            <div className={page === "progress" ? "w-full" : "hidden"}><ProgressTab /></div>
+            <div className={page === "progress" ? "w-full" : "hidden"}><ProgressTab touring={showTour && page === "progress"} /></div>
             <div className={page === "roster" ? "w-full" : "hidden"}><RosterTab /></div>
 
             {/* Main Content Splitter */}
