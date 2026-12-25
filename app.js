@@ -87,6 +87,7 @@ const findStandard = (standards, className, levels) => {
 
 const defaultTemplates = {
     "預設英文學習狀況回報": "家長您好，和您分享孩子近期的英文學習狀況。\n\n{姓名}本次小考成績為 {小考分數} 分，目前小說讀本累積 {小說分數} 分。\n\n目前需要加強的是\n\n🔺 {加強項目}。\n\n請協助提醒孩子於下週上課前完成小說閱讀與複習，謝謝您！",
+    "給 GPT 的資料": "小考分數：{小考分數}\n小說成績：{小說分數}\n單字錯：{單字錯}\n句子錯：{句子錯}",
     "群發訊息": "家長您好，提醒您{姓名}本週須參加{班級}大會考唷！逾時十分鐘則不予入場考試!!",
     "短版提醒通知": "家長您好，提醒您孩子本週英文小考成績為 {小考分數} 分，小說分數為 {小說分數} 分，尚未達到班級標準，再請協助提醒孩子完成進度與複習唷！",
     "小說閱讀提醒（留校）": "家長您好～😊\n\n老師近期有觀察到{姓名}的小說閱讀量較不足，希望能協助{姓名}建立更穩定的英文閱讀習慣。\n\n想請問家長，今天下課後方便讓{姓名}留在教室閱讀至晚上 10:00 嗎？我們這邊也會與{姓名}溝通，提醒{姓名}平時要安排固定的閱讀時間，並養成主動還書的習慣。\n\n希望透過老師與家長一起督促，讓{姓名}慢慢提升閱讀量，持續累積英文實力唷！❤️",
@@ -99,7 +100,7 @@ const defaultTemplates = {
 const LEGACY_DEFAULT_TEMPLATE = "家長您好，和您分享孩子近期的英文學習狀況。\n\n{studentName}最近三次小考成績從 70 分、80 分進步到{test_score} 分，單字掌握比之前穩定；課堂上也開始能用完整句子回答問題。\n\n目前需要加強的是\n\n🔺 {加強項目}。\n🔺 閱讀提升一個level的小說。\n🔺 本班講師規定目標，目前累積到{BookScore}分！\n\n另外，本週有一項錄音尚未繳交。\n📍老師檢查方式會先確認完成狀況，再檢查發音與流暢度。\n\n我們已與講師確認，接下來會先帶孩子示範一次故事摘要，與朗讀。請孩子於下週上課前完成小說閱讀及補交錄音。";
 
 // 給老師看的中文標籤；舊的英文代碼仍然可以使用
-const INSERT_TAGS = ["姓名", "英文名", "班級", "小考分數", "小說分數", "加強項目", "老師留言", "日期", "補課連結"];
+const INSERT_TAGS = ["姓名", "英文名", "班級", "小考分數", "小說分數", "單字錯", "句子錯", "加強項目", "老師留言", "日期", "補課連結"];
 // 請假通知的日期顯示成 12/25（五）
 const todayInput = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const formatLeaveDate = (v) => { if (!v) return ""; const d = new Date(`${v}T00:00:00`); return `${d.getMonth() + 1}/${d.getDate()}（${"日一二三四五六"[d.getDay()]}）`; };
@@ -1641,8 +1642,8 @@ function HolidayEgg() {
 function App() {
     const [standards, setStandards] = useState(defaultStandards);
     const [templates, setTemplates] = useState(defaultTemplates);
-    const [currentTemplateName, setCurrentTemplateName] = useState("預設英文學習狀況回報");
-    const [templateText, setTemplateText] = useState(defaultTemplates["預設英文學習狀況回報"]);
+    const [currentTemplateName, setCurrentTemplateName] = useState("給 GPT 的資料");
+    const [templateText, setTemplateText] = useState(defaultTemplates["給 GPT 的資料"]);
     
     const [month, setMonth] = useState(() => String(new Date().getMonth() + 1)); // 預設為電腦目前的月份，可手動改
     const [defaultTest, setDefaultTest] = useState("85");
@@ -1656,6 +1657,7 @@ function App() {
     const [classEdits, setClassEdits] = useState(() => { try { return JSON.parse(localStorage.getItem(CLASS_EDITS_KEY)) || { added: [], removed: [] }; } catch (e) { return { added: [], removed: [] }; } });
     
     const [excelData, setExcelData] = useState([]);
+    const keyingRef = useRef(false); // 在確認區打字時，不要收合已展開的列
     // 署名：每則訊息最後附上「by 姓名」，只存在這台電腦
     const [signature, setSignature] = useState(() => localStorage.getItem('app_signature') || "");
     const [fileName, setFileName] = useState("");
@@ -1776,16 +1778,16 @@ function App() {
             }
             Object.keys(parsedTpls).forEach(k => { parsedTpls[k] = toChineseTags(parsedTpls[k]); });
             // 已存過模板的瀏覽器：新增的預設模板只補一次（之後刪掉就不會再出現）
-            [["app_added_reading_tpl", "小說閱讀提醒（留校）"], ["app_added_absence_tpl", "缺席關懷（先打電話）"], ["app_added_reply_tpl", "缺席關懷（家長回覆後）"], ["app_added_leave_tpl", "請假補課通知"]].forEach(([flag, tpl]) => {
+            [["app_added_gpt_tpl", "給 GPT 的資料"], ["app_added_reading_tpl", "小說閱讀提醒（留校）"], ["app_added_absence_tpl", "缺席關懷（先打電話）"], ["app_added_reply_tpl", "缺席關懷（家長回覆後）"], ["app_added_leave_tpl", "請假補課通知"]].forEach(([flag, tpl]) => {
                 if (localStorage.getItem(flag)) return;
                 if (!parsedTpls[tpl]) parsedTpls[tpl] = defaultTemplates[tpl];
                 localStorage.setItem('app_templates', JSON.stringify(parsedTpls));
                 localStorage.setItem(flag, 'true');
             });
             setTemplates(parsedTpls);
-            if (parsedTpls["預設英文學習狀況回報"]) {
-                setCurrentTemplateName("預設英文學習狀況回報");
-                setTemplateText(parsedTpls["預設英文學習狀況回報"]);
+            if (parsedTpls["給 GPT 的資料"]) {
+                setCurrentTemplateName("給 GPT 的資料");
+                setTemplateText(parsedTpls["給 GPT 的資料"]);
             } else {
                 const firstKey = Object.keys(parsedTpls)[0];
                 if (firstKey) {
@@ -1872,6 +1874,20 @@ function App() {
         e.target.value = null;
     };
 
+    const fieldKey = (row, field) => {
+        const keys = Object.keys(row);
+        if (field !== 'book') return keys.find(k => k.toLowerCase().trim() === field) || field;
+        const books = keys.filter(k => bookColumnMonth(k) === Number(month));
+        return books.find(k => /score/i.test(k.normalize('NFKC'))) || books[0] || `BookScore(${month})`;
+    };
+    const keyIn = (rowIndex, field, value) => {
+        keyingRef.current = true;
+        setExcelData(prev => prev.map((row, i) => {
+            if (i !== rowIndex) return row;
+            return { ...row, [fieldKey(row, field)]: value, __keyed: true };
+        }));
+    };
+
     const reloadData = () => {
         if (excelData.length === 0) {
             alert("請先選擇 Excel 檔案！");
@@ -1933,7 +1949,7 @@ function App() {
                 if (!isTestPassed || !isBookPassed) shouldKeep = true;
             }
 
-            if (!shouldKeep) return;
+            if (!shouldKeep && !row.__keyed) return; // 打過分數的學生，達標了也留在名單上
 
             let currentText = templateText;
             currentText = currentText.replace(pattern, (match, p1, p2) => {
@@ -1949,7 +1965,8 @@ function App() {
                 if (targetCol === bookScoreCol && lowerRow[`book_score(${month})`] !== undefined) {
                     return String(lowerRow[`book_score(${month})`]);
                 }
-                return row[(p1 || p2).trim()] !== undefined ? String(row[(p1 || p2).trim()]) : '';
+                if (row[(p1 || p2).trim()] !== undefined) return String(row[(p1 || p2).trim()]);
+                return ['單字錯', '句子錯'].includes(varName) ? '＿' : ''; // 沒填時留底線，傳出去前看得到
             });
 
             const note = String(lowerRow['老師留言'] ?? '').trim();
@@ -1961,6 +1978,7 @@ function App() {
             if (signature.trim()) currentText += `\n\nby ${signature.trim()}`;
 
             newResults.push({
+                rowIndex: index,
                 studentMec,
                 studentClass,
                 studentName,
@@ -1975,8 +1993,11 @@ function App() {
         });
 
         setResults(newResults);
-        setRowHeights({});
-        setExpandedRows({});
+        if (!keyingRef.current) {
+            setRowHeights({});
+            setExpandedRows({});
+        }
+        keyingRef.current = false;
     };
 
     useEffect(() => {
@@ -2137,6 +2158,8 @@ function App() {
                 englishName: "Jay",
                 test_score: 53,
                 [bookCol]: 3,
+                "單字錯": 3,
+                "句子錯": 1,
                 "加強項目": "小說,小考",
                 "老師留言": "本週上課很專心，繼續加油！"
             },
@@ -2147,14 +2170,19 @@ function App() {
                 englishName: "Hannah",
                 test_score: 84,
                 [bookCol]: 3,
+                "單字錯": 0,
+                "句子錯": 2,
                 "加強項目": "小說,小考",
                 "老師留言": ""
             }
         ];
 
+        // 固定欄位；訊息裡另外插了其他標籤時才多加欄
         const headers = ["studentMec", "class", "studentName",
             ...(tags.includes("英文名") ? ["englishName"] : []),
-            "test_score", bookCol, ...extraCols, "老師留言"]; // 老師留言有填就會附在訊息最後
+            "test_score", bookCol, "單字錯", "句子錯",
+            ...extraCols.filter(t => t !== "單字錯" && t !== "句子錯"),
+            ...(tags.includes("老師留言") ? ["老師留言"] : [])];
         const sampleRows = allRows.map(r => Object.fromEntries(headers.map(h => [h, r[h] ?? "（請填寫）"])));
         const tsvContent = [
             headers.join("\t"),
@@ -2694,6 +2722,15 @@ function App() {
 
                                                 <td className="py-2.5 px-3 text-slate-300 text-xs leading-relaxed relative" style={{ width: `${colWidths.score}px` }}>
                                                     {statusStr}
+                                                    <div className="grid grid-cols-2 gap-1 mt-1.5 pb-1">
+                                                        {[["test_score", "小考"], ["book", "小說"], ["單字錯", "單字錯"], ["句子錯", "句子錯"]].map(([field, label]) => (
+                                                            <label key={field} className="flex items-center gap-1 text-[11px] text-slate-400 whitespace-nowrap">
+                                                                <span className="w-9 shrink-0">{label}</span>
+                                                                <input inputMode="decimal" aria-label={`${item.studentName} ${label}`} value={excelData[item.rowIndex]?.[fieldKey(excelData[item.rowIndex], field)] ?? ""} onChange={(e) => keyIn(item.rowIndex, field, e.target.value)}
+                                                                    className="w-full min-w-0 bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-xs text-white outline-none focus:border-amber-500" />
+                                                            </label>
+                                                        ))}
+                                                    </div>
                                                     <div className="absolute left-0 right-0 bottom-0 h-1.5 cursor-row-resize hover:bg-amber-500/60 transition-colors z-20" onMouseDown={(e) => handleRowResize(e, idx)} title="拖曳調整列高" />
                                                 </td>
 
