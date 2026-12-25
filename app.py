@@ -759,7 +759,7 @@ class MainWindow(QMainWindow):
 
         url_input_row = QHBoxLayout()
         self.long_url_input = QLineEdit()
-        self.long_url_input.setPlaceholderText("貼上長網址 (例如 Google 表單)...")
+        self.long_url_input.setPlaceholderText("貼上長網址 (例如 Dropbox 連結)...")
         self.long_url_input.returnPressed.connect(self.shorten_url)
         self.shorten_btn = QPushButton("縮短並複製")
         self.shorten_btn.setStyleSheet("background-color: #f59e0b; color: #0f172a; font-weight: bold; padding: 5px 10px; border-radius: 4px;")
