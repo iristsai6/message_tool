@@ -52,14 +52,16 @@ const defaultStandards = {
 const classKey = (name) => String(name).replace(/\s/g, "").toUpperCase();
 const isLevelKey = (name) => /^\d{3}$/.test(classKey(name));
 const levelOf = (c) => Number((classKey(c).match(/\d{3}/) || [999])[0]);
+// 名稱裡沒有等級數字的班級（如 SU1D），用當初新增時所選的等級
+const levelIn = (c, levels) => levelOf(c) !== 999 ? levelOf(c) : Number(levels?.[classKey(c)] || 999);
 // 在群組管理手動增減的班級；只影響清單，不會動到班級進度的紀錄
 const CLASS_EDITS_KEY = 'app_class_edits';
 const applyClassEdits = (list, edits) => [...new Map([...list, ...edits.added].map(c => [classKey(c), c])).values()]
     .filter(c => !edits.removed.includes(classKey(c)))
     .sort((a, b) => levelOf(a) - levelOf(b));
-const findStandard = (standards, className) => {
+const findStandard = (standards, className, levels) => {
     const cls = classKey(className);
-    const level = (cls.match(/\d{3}/) || [])[0];
+    const level = (cls.match(/\d{3}/) || [])[0] || levels?.[cls];
     const keys = Object.keys(standards);
     const key = keys.find(k => classKey(k) === cls) || keys.find(k => classKey(k) === level);
     return key ? standards[key] : {};
@@ -1890,7 +1892,7 @@ function App() {
             const bookScore = parseFloat(rawBook) || 0.0;
 
             // 尋找對應的班級群組標準（不分大小寫匹配）
-            const clsStd = findStandard(standards, studentClass);
+            const clsStd = findStandard(standards, studentClass, classEdits.levels);
             const passTestScore = clsStd.test !== undefined ? clsStd.test : defT;
             const passBookScore = clsStd.book !== undefined ? clsStd.book : defB;
 
@@ -1960,7 +1962,7 @@ function App() {
         if (excelData.length > 0) {
             reloadData();
         }
-    }, [excelData, templateText, month, defaultTest, defaultBook, isBroadcast, filterTest, filterBook, standards, signature, leaveDate, shortUrl]);
+    }, [excelData, templateText, month, defaultTest, defaultBook, isBroadcast, filterTest, filterBook, standards, signature, leaveDate, shortUrl, classEdits]);
 
     // 選定月份找不到讀本欄位時，提示老師（否則分數會全部當成 0）
     const bookColumnWarning = useMemo(() => {
@@ -2074,8 +2076,8 @@ function App() {
     ];
     const allClasses = applyClassEdits(baseClasses, classEdits);
     const leaveClasses = isLeaveTemplate ? allClasses : [];
-    const groupKeys = Object.keys(standards).filter(k => isLevelKey(k) || !standards[String(levelOf(k))]).sort((a, b) => levelOf(a) - levelOf(b));
-    const membersOf = (key) => isLevelKey(key) ? allClasses.filter(c => levelOf(c) === Number(key) && classKey(c) !== key) : [];
+    const groupKeys = Object.keys(standards).filter(k => isLevelKey(k) || !standards[String(levelIn(k, classEdits.levels))]).sort((a, b) => levelOf(a) - levelOf(b));
+    const membersOf = (key) => isLevelKey(key) ? allClasses.filter(c => levelIn(c, classEdits.levels) === Number(key) && classKey(c) !== key) : [];
     // 有自己標準的班級，在所屬等級那一列標出分數
     const ownStandard = (c) => standards[Object.keys(standards).find(k => !isLevelKey(k) && classKey(k) === classKey(c))];
     const leaveReady = leaveClass.trim() && leaveDate && shortUrl;
@@ -3279,14 +3281,13 @@ function SpotlightTourModal({ onClose, steps }) {
 function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveClasses, onClose, onSave }) {
     const [edits, setEdits] = useState(classEdits);
     const [classDraft, setClassDraft] = useState({});
-    const membersOf = (key) => isLevelKey(key) ? applyClassEdits([...baseClasses, ...groupList.filter(g => !isLevelKey(g.className)).map(g => g.className)], edits).filter(c => levelOf(c) === Number(key) && classKey(c) !== key) : [];
+    const membersOf = (key) => isLevelKey(key) ? applyClassEdits([...baseClasses, ...groupList.filter(g => !isLevelKey(g.className)).map(g => g.className)], edits).filter(c => levelIn(c, edits.levels) === Number(key) && classKey(c) !== key) : [];
     const ownGroup = (name) => groupList.find(g => !isLevelKey(g.className) && classKey(g.className) === classKey(name));
     const addClass = (level) => {
         let name = (classDraft[level] || "").trim().toUpperCase();
         if (!name) return;
-        if (!/\d{3}/.test(name)) name = `${level} ${name}`;
-        if (levelOf(name) !== Number(level)) { alert(`「${name}」不是 ${level} 等級的班級`); return; }
-        setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)) }));
+        if (levelOf(name) !== 999 && levelOf(name) !== Number(level)) { alert(`「${name}」不是 ${level} 等級的班級`); return; }
+        setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)), levels: { ...prev.levels, [classKey(name)]: String(level) } }));
         setClassDraft({ ...classDraft, [level]: "" });
     };
     const removeClass = (name) => {
@@ -3314,16 +3315,16 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
 
     // 最上面那排打的代碼含等級（如 250 SA）時，對應到下面那張等級卡片
     const levelCard = (name) => {
-        const level = (classKey(name).match(/\d{3}/) || [])[0];
-        return level && groupList.find(g => g.className === level);
+        const level = levelIn(name, edits.levels);
+        return groupList.find(g => g.className === String(level));
     };
-    // 下拉選單先選等級，後面只打班別（TH、SA）就好
+    // 下拉選單選等級；班級打什麼就顯示什麼，不會自動加數字
     const [pickedLevel, setPickedLevel] = useState("");
-    const fullName = (level, code) => level && !/\d{3}/.test(code) ? `${level} ${code.trim()}`.trim() : code.trim();
-    const rowName = fullName(pickedLevel, newClassName);
-    const target = levelCard(rowName);
-    const fillScores = (name) => {
-        const card = levelCard(name);
+    const rowName = newClassName.trim();
+    const targetFor = (name, level) => /\d{3}/.test(name) ? levelCard(name) : (groupList.find(g => g.className === level) || levelCard(name));
+    const target = targetFor(rowName, pickedLevel);
+    const fillScores = (name, level) => {
+        const card = targetFor(name, level);
         const source = card && (ownGroup(name) || card);
         if (source) { setNewTestScore(String(source.test)); setNewBookScore(String(source.book)); }
     };
@@ -3334,28 +3335,28 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
     }, [targetLevel]);
     const handleRowName = (value) => {
         setNewClassName(value);
-        fillScores(fullName(pickedLevel, value));
+        fillScores(value.trim(), pickedLevel);
     };
     const handlePickLevel = (level) => {
         const code = newClassName.replace(/^\s*\d{3}\s*/, "");
         setPickedLevel(level);
         setNewClassName(code);
-        fillScores(fullName(level, code));
+        fillScores(code.trim(), level);
     };
 
     const handleAddGroup = () => {
         const cls = rowName.toUpperCase();
         if (target) {
             // 最上面這排只改單一班，沒打班別就不動
-            if (classKey(cls) === target.className) {
-                alert(`請輸入整個班（例如 ${target.className}SA）！這裡只會改單一班。`);
+            if (!cls || classKey(cls) === target.className) {
+                alert("請輸入班級（例如 SU1D）！這裡只會改單一班。");
                 return;
             }
             // 打班級代碼：分數跟等級不同時，只記在這一個班
             const name = cls.replace(/^(\d{3})\s*/, "$1 ");
             const test = parseFloat(newTestScore) || 0, book = parseFloat(newBookScore) || 0;
             const differs = test !== Number(target.test) || book !== Number(target.book);
-            setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)) }));
+            setEdits(prev => ({ added: [...prev.added.filter(c => classKey(c) !== classKey(name)), name], removed: prev.removed.filter(k => k !== classKey(name)), levels: { ...prev.levels, [classKey(name)]: target.className } }));
             setGroupList(prev => [
                 ...prev.filter(g => isLevelKey(g.className) || classKey(g.className) !== classKey(name)),
                 ...(differs ? [{ id: Date.now(), className: name, groupNote: `${name} 單獨標準`, test, book }] : [])
@@ -3473,7 +3474,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                 <label className="block text-[11px] text-amber-400 font-semibold mb-1">班級代碼 (對應 Excel)</label>
                                 <input 
                                     type="text" 
-                                    placeholder="整個班，例如 250SA" 
+                                    placeholder="班級，例如 SU1D" 
                                     className="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-amber-500"
                                     value={newClassName}
                                     onChange={(e) => handleRowName(e.target.value)}
@@ -3502,11 +3503,11 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                 onClick={handleAddGroup}
                                 className="w-full sm:w-auto bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold px-3.5 py-1.5 rounded-lg text-sm flex items-center justify-center gap-1 whitespace-nowrap transition-colors"
                             >
-                                <PlusIcon size={16} /> {!target ? "新增群組" : classKey(rowName) === target.className ? "請輸入班級" : `套用到 ${rowName.toUpperCase()}`}
+                                <PlusIcon size={16} /> {!target ? "新增群組" : !rowName || classKey(rowName) === target.className ? "請輸入班級" : `套用到 ${rowName.toUpperCase()}`}
                             </button>
                         </div>
 
-                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：請輸入整個班（如 {target.className}SA），這裡改的分數只影響那一個班。按「儲存設定」才生效。</p>}
+                        {target && <p className="text-xs text-amber-300">對應到下面的 {target.className} 等級：班級打什麼就顯示什麼，這裡改的分數只影響那一個班。按「儲存設定」才生效。</p>}
                         <p className="text-xs text-slate-400"><span className="inline-block w-3 h-3 rounded-sm bg-fuchsia-600 align-[-1px] mr-1"></span>紫紅底色：標準和等級預設不同的班級（括號是小考／小說）。</p>
 
                         {/* 已建立的群組卡片清單 */}
@@ -3543,7 +3544,7 @@ function SettingsModal({ standards, templates, baseClasses, classEdits, onSaveCl
                                                     <button type="button" onClick={() => removeClass(c)} aria-label={`刪除班級 ${c}`} className={`px-1.5 hover:text-rose-200 ${ownGroup(c) ? "text-white" : "text-slate-500"}`}>×</button>
                                                 </span>
                                             ))}
-                                            <input value={classDraft[grp.className] || ""} placeholder={`如 ${grp.className}SA`} aria-label={`新增${grp.className}班級`}
+                                            <input value={classDraft[grp.className] || ""} placeholder="如 SU1D" aria-label={`新增${grp.className}班級`}
                                                 onChange={(e) => setClassDraft({ ...classDraft, [grp.className]: e.target.value })}
                                                 onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addClass(grp.className); } }}
                                                 className="w-20 bg-slate-800 border border-slate-600 rounded px-1.5 py-0.5 text-white" />
