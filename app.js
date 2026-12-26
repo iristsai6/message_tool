@@ -542,6 +542,22 @@ function App() {
         .split("{補課連結}").join(shortUrl || "{補課連結}")
         + (signature.trim() ? `\n\nby ${signature.trim()}` : "");
 
+    // 其他模板直接複製：模板裡用到的標籤各給一格（日期自動帶今天、名字由姓名取得），署名附在最後
+    const [fill, setFill] = useState({});
+    const [directCopied, setDirectCopied] = useState("");
+    const tagOf = (t) => (t === "名字" ? "姓名" : t);
+    const directSource = toChineseTags(templateText);
+    const fillTags = [...new Set((directSource.match(/\{[^{}\n]+\}/g) || []).map(t => tagOf(t.slice(1, -1).trim())))].filter(t => t !== "日期");
+    const fillValue = (tag) => String((tag === "班級" ? leaveClass : fill[tag]) || "").trim();
+    const OPTIONAL_TAGS = ["單字錯", "句子錯", "老師留言", "加強項目"]; // 可以留白
+    const missingFill = fillTags.filter(t => !OPTIONAL_TAGS.includes(t) && !fillValue(t));
+    const directMessage = directSource.replace(/\{([^{}\n]+)\}/g, (match, name) => {
+        const tag = name.trim();
+        if (tag === "日期") return formatLeaveDate(todayInput());
+        if (tag === "名字") return givenName(fillValue("姓名"));
+        return fillValue(tagOf(tag)) || (["單字錯", "句子錯"].includes(tag) ? "＿" : "");
+    }) + (signature.trim() ? `\n\nby ${signature.trim()}` : "");
+
     // --- v2.0.0 新增：輸出/複製 Excel 範本 ---
     const handleExportTemplateExcel = () => {
         const bookCol = `BookScore(${month})`;
@@ -772,6 +788,27 @@ function App() {
                             value={templateText}
                             onChange={(e) => setTemplateText(e.target.value)}
                         />
+                        {!isLeaveTemplate && (
+                            <div className="flex flex-col gap-2">
+                                {fillTags.length > 0 && (
+                                    <div className="grid grid-cols-2 gap-1.5">
+                                        {fillTags.map(tag => (
+                                            <input key={tag} aria-label={`填入${tag}`} placeholder={tag} list={tag === "班級" ? "direct-classes" : undefined}
+                                                value={tag === "班級" ? leaveClass : fill[tag] || ""}
+                                                onChange={(e) => tag === "班級" ? setLeaveClass(e.target.value) : setFill({ ...fill, [tag]: e.target.value })}
+                                                className="min-w-0 bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-slate-200 outline-none focus:border-amber-500" />
+                                        ))}
+                                        <datalist id="direct-classes">{allClasses.filter(inBranch).map(c => <option key={c} value={c} />)}</datalist>
+                                    </div>
+                                )}
+                                <button type="button" disabled={missingFill.length > 0 || !templateText.trim()}
+                                    onClick={async () => { await executeCopy(directMessage); setDirectCopied(directMessage); }}
+                                    className="bg-emerald-600 text-white font-bold rounded-lg py-2 text-sm disabled:opacity-40">
+                                    {directCopied === directMessage ? "已複製" : "複製訊息"}
+                                </button>
+                                {missingFill.length > 0 && <p className="text-xs text-rose-300">還需要：{missingFill.join("、")}</p>}
+                            </div>
+                        )}
                         <p className="text-xs text-slate-400">點一下插入，產生訊息時會自動換成每位學生的資料：</p>
                         <div className="flex flex-wrap gap-1.5">
                             {INSERT_TAGS.map(tag => (

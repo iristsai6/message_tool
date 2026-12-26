@@ -1,6 +1,6 @@
 # 🍎 [輔導小工具](https://iristsai6.github.io/message_tool/)
 
-![Version](https://img.shields.io/badge/version-3.1.9-amber)
+![Version](https://img.shields.io/badge/version-3.1.10-amber)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Desktop-slate)
 
@@ -23,6 +23,9 @@
 ---
 
 ## ✨ 核心特色與功能 
+
+*v3.1.10*（網頁版小幅更新）
+- 不上傳 Excel 也能直接複製訊息：填模板裡用到的欄位（姓名、班級等），按「複製訊息」，署名自動附在最後。
 
 *v3.1.9*（網頁版小幅更新）
 - 內建各分校班級：光華、自由、巨蛋依班級代碼自動套用等級標準。
