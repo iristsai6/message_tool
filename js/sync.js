@@ -6,6 +6,7 @@ const EXTRA_KEY = 'app_extra_activities'; // 第二個以後的活動：[{ id, p
 const COLLAPSED_KEY = 'app_schedule_collapsed'; // 收合中的活動，只存在這台電腦
 const SYNC_KEY = 'app_sync_config'; // { url, password }，只存在各台電腦的瀏覽器
 const SYNC_INTERVAL = 30000;
+const TESTS_KEY = 'app_class_tests'; // 高中班導師填的小考標準：{ 班級: 分數 }
 
 const readJson = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
@@ -14,13 +15,15 @@ const loadLocalProgress = () => ({
     schedule: readJson(SCHEDULE_KEY, DEFAULT_SCHEDULE),
     materials: readJson(MATERIALS_KEY, []),
     plan: readJson(PLAN_KEY, DEFAULT_PLAN),
-    extra: readJson(EXTRA_KEY, [])
+    extra: readJson(EXTRA_KEY, []),
+    tests: readJson(TESTS_KEY, {})
 });
 const saveLocalProgress = (data) => {
     localStorage.setItem(SCHEDULE_KEY, JSON.stringify(data.schedule));
     localStorage.setItem(MATERIALS_KEY, JSON.stringify(data.materials));
     localStorage.setItem(PLAN_KEY, JSON.stringify(data.plan || DEFAULT_PLAN));
     localStorage.setItem(EXTRA_KEY, JSON.stringify(data.extra || []));
+    if (data.tests) localStorage.setItem(TESTS_KEY, JSON.stringify(data.tests));
 };
 
 async function callSync(config, body) {
@@ -102,9 +105,9 @@ function useSharedProgress() {
         };
     }, [config]);
 
-    const change = (fn) => {
+    const change = (fn, keepHistory = true) => {
         const s = sync.current;
-        addHistory(s.config ? s.queue.reduce((d, f) => f(d), s.base) : loadLocalProgress());
+        if (keepHistory) addHistory(s.config ? s.queue.reduce((d, f) => f(d), s.base) : loadLocalProgress());
         if (!s.config) {
             const next = fn(loadLocalProgress());
             saveLocalProgress(next);
@@ -136,7 +139,7 @@ function SyncSteps({ onClose }) {
                     <button type="button" onClick={onClose} aria-label="關閉" className="text-slate-400 hover:text-white"><XIcon size={20} /></button>
                 </div>
                 <div className="p-4 overflow-y-auto custom-scrollbar flex flex-col gap-3 text-sm text-slate-300 leading-relaxed">
-                    <p>只同步班級排程、完成打勾與資料發放狀態。學生姓名、成績、帳號都不會上傳。</p>
+                    <p>只同步班級排程、完成打勾、資料發放狀態與高中班小考標準。學生姓名、成績、帳號都不會上傳。</p>
                     <ol className="list-decimal pl-5 flex flex-col gap-2">
                         <li>用你的 Google 帳號開一份新的試算表。</li>
                         <li>點「擴充功能」→「Apps Script」，把編輯器裡原本的內容清掉，貼上 <a href="https://github.com/iristsai6/message_tool/blob/main/gas/Code.gs" target="_blank" rel="noreferrer" className="text-sky-300 underline">Code.gs</a> 全部內容，按儲存。</li>

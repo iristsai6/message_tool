@@ -21,7 +21,7 @@ function SettingsModal({ standards, baseClasses, classEdits, onSaveClasses, onCl
             id: Date.now() + idx,
             className: cls,
             groupNote: val.groupName || `${cls} 班級群組`,
-            test: val.test ?? 85,
+            test: val.test ?? (isHighClass(cls, classEdits) ? "" : 85),
             book: val.book ?? 6
         }))
     );
@@ -126,6 +126,7 @@ function SettingsModal({ standards, baseClasses, classEdits, onSaveClasses, onCl
                 book: parseFloat(newBookScore) || 0
             }
         ]);
+        if (branch) setEdits(prev => ({ ...prev, branches: withBranch(prev, cls) }));
         setNewClassName("");
     };
 
@@ -142,10 +143,15 @@ function SettingsModal({ standards, baseClasses, classEdits, onSaveClasses, onCl
     };
 
     const handleSaveAll = () => {
-        const formattedStandards = {};
+        const formattedStandards = {}, testPatch = {};
         groupList.forEach(g => {
             const cls = g.className.trim();
-            if (cls) {
+            if (cls && isHighClass(cls, edits)) {
+                // 高中班的小考標準另外存、跟著同步；留白代表還沒填
+                const test = g.test === "" ? null : parseFloat(g.test) || 0;
+                if (test !== (standards[cls]?.test ?? null)) testPatch[classKey(cls)] = test;
+                formattedStandards[cls] = { book: parseFloat(g.book) || 0, groupName: g.groupNote.trim() || `${cls} 班級群組` };
+            } else if (cls) {
                 formattedStandards[cls] = {
                     test: parseFloat(g.test) || 0,
                     book: parseFloat(g.book) || 0,
@@ -154,7 +160,7 @@ function SettingsModal({ standards, baseClasses, classEdits, onSaveClasses, onCl
             }
         });
         onSaveClasses(edits);
-        onSave(formattedStandards);
+        onSave(formattedStandards, testPatch);
     };
 
     return (
@@ -246,7 +252,9 @@ function SettingsModal({ standards, baseClasses, classEdits, onSaveClasses, onCl
 
                         {/* 已建立的群組卡片清單 */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-1">
-                            {groupList.filter(g => isLevelKey(g.className) || !levelCard(g.className)).map((grp) => (
+                            {groupList.filter(g => isLevelKey(g.className) || !levelCard(g.className))
+                                .filter(g => !branch || (isHighClass(g.className, edits) ? branchOf(g.className, edits) === branch : branch !== builtinBranch(3, edits)))
+                                .map((grp) => (
                                 <div key={grp.id} id={`level-card-${grp.className}`} className={`bg-slate-900/60 border rounded-xl p-3 flex flex-col gap-2 transition-colors ${grp.className === targetLevel ? "border-amber-400 ring-2 ring-amber-400" : "border-slate-700 hover:border-slate-500"}`}>
                                     <div className="flex items-center justify-between gap-2">
                                         <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -294,6 +302,7 @@ function SettingsModal({ standards, baseClasses, classEdits, onSaveClasses, onCl
                                                 type="number" 
                                                 className="w-16 bg-slate-800 border border-slate-600 rounded px-2 py-1 text-center text-white font-semibold outline-none focus:border-amber-500"
                                                 value={grp.test}
+                                                placeholder={isHighClass(grp.className, edits) ? "未填" : ""}
                                                 onChange={(e) => handleUpdateGroupField(grp.id, 'test', e.target.value)}
                                             />
                                             <span className="text-slate-500">分</span>
