@@ -87,8 +87,8 @@ function ArchivedList({ items, onUnarchive, onDelete }) {
     );
 }
 
-function ProgressTab({ touring }) {
-    const { data, change, config, connect, status, refresh } = useSharedProgress();
+function ProgressTab({ touring, shared }) {
+    const { data, change, config, connect, status, refresh } = shared;
     const changeMaterials = (fn) => change(d => ({ ...d, materials: fn(d.materials) }));
     const [collapsed, setCollapsed] = useState(() => readJson(COLLAPSED_KEY, []));
     const [showMaterialHistory, setShowMaterialHistory] = useState(false);

@@ -16,6 +16,17 @@ function App() {
     const [selectedClassFilter, setSelectedClassFilter] = useState("ALL");
     const [classEdits, setClassEdits] = useState(() => { try { return JSON.parse(localStorage.getItem(CLASS_EDITS_KEY)) || { added: [], removed: [] }; } catch (e) { return { added: [], removed: [] }; } });
     
+    // 班級進度與高中班小考標準共用同一套同步
+    const shared = useSharedProgress();
+    const tests = { ...readJson(TESTS_KEY, {}), ...shared.data.tests };
+    const saveTests = (patch) => shared.change(d => ({ ...d, tests: { ...readJson(TESTS_KEY, {}), ...d.tests, ...patch } }), false);
+    const testsKey = JSON.stringify(tests);
+    const standardsNow = useMemo(() => Object.fromEntries(Object.entries(standards).map(([k, v]) => {
+        if (!isHighClass(k, classEdits)) return [k, v];
+        const { test, ...rest } = v;
+        return [k, tests[classKey(k)] != null ? { ...rest, test: tests[classKey(k)] } : rest];
+    })), [standards, testsKey, classEdits]);
+
     const [excelData, setExcelData] = useState([]);
     const keyingRef = useRef(false); // 在確認區打字時，不要收合已展開的列
     // 署名：每則訊息最後附上「by 姓名」，只存在這台電腦
@@ -128,6 +139,22 @@ function App() {
                 localStorage.setItem('app_standards', JSON.stringify(parsed));
             }
             setStandards(parsed);
+        }
+        // v3.1.9：加入高中班；自己建的「高中-光華」改成「高中-中正」
+        if (!localStorage.getItem('app_high_school')) {
+            const saved = readJson('app_standards', null);
+            if (saved) {
+                HIGH_CLASSES.forEach(c => { if (!saved[c]) saved[c] = defaultStandards[c]; });
+                localStorage.setItem('app_standards', JSON.stringify(saved));
+                setStandards(saved);
+            }
+            const edits = readJson(CLASS_EDITS_KEY, null);
+            if (edits) {
+                const next = changeBranch(edits, "高中-光華", "高中-中正");
+                localStorage.setItem(CLASS_EDITS_KEY, JSON.stringify(next));
+                setClassEdits(next);
+            }
+            localStorage.setItem('app_high_school', 'true');
         }
         localStorage.setItem('app_450_85', 'true');
         localStorage.setItem('app_no_w2b_ts', 'true');
@@ -291,7 +318,7 @@ function App() {
             const bookScore = parseFloat(rawBook) || 0.0;
 
             // 尋找對應的班級群組標準（不分大小寫匹配）
-            const clsStd = findStandard(standards, studentClass, classEdits.levels);
+            const clsStd = findStandard(standardsNow, studentClass, classEdits.levels);
             const passTestScore = clsStd.test !== undefined ? clsStd.test : defT;
             const passBookScore = clsStd.book !== undefined ? clsStd.book : defB;
 
@@ -367,7 +394,7 @@ function App() {
         if (excelData.length > 0) {
             reloadData();
         }
-    }, [excelData, templateText, month, defaultTest, defaultBook, isBroadcast, filterTest, filterBook, standards, signature, leaveDate, shortUrl, classEdits]);
+    }, [excelData, templateText, month, defaultTest, defaultBook, isBroadcast, filterTest, filterBook, standardsNow, signature, leaveDate, shortUrl, classEdits]);
 
     // 選定月份找不到讀本欄位時，提示老師（否則分數會全部當成 0）
     const bookColumnWarning = useMemo(() => {
@@ -392,14 +419,15 @@ function App() {
     // 選了今天帶的班級，下面的小考／小說標準自動帶入
     useEffect(() => {
         if (!todayClass) return;
-        const std = findStandard(standards, todayClass, classEdits.levels);
+        const std = findStandard(standardsNow, todayClass, classEdits.levels);
         if (std.test !== undefined) setDefaultTest(String(std.test));
+        else if (isHighClass(todayClass, classEdits)) setDefaultTest("85");
         if (std.book !== undefined) setDefaultBook(String(std.book));
-    }, [todayClass, standards, classEdits]);
+    }, [todayClass, standardsNow, classEdits]);
 
     // 依班級群組區分顯示的篩選清單
     const availableClassGroups = useMemo(() => {
-        const set = new Set([...Object.keys(standards).filter(k => !isLevelKey(k)), ...results.map(r => r.studentClass)]);
+        const set = new Set([...Object.keys(standards).filter(k => !isLevelKey(k) && !HIGH_CLASSES.includes(k)), ...results.map(r => r.studentClass)]);
         return Array.from(set).filter(c => c && inBranch(c));
     }, [standards, results, classEdits, activeBranch]);
 
@@ -492,6 +520,7 @@ function App() {
     const isLeaveTemplate = templateText.includes("{補課連結}");
     // 班級清單（排程＋自己新增的群組），依等級由低到高排；「150 TH」和「150TH」視為同一班
     const baseClasses = [
+        ...TABLE_CLASSES,
         ...Object.keys(standards).filter(k => !isLevelKey(k)),
         ...readJson(SCHEDULE_KEY, DEFAULT_SCHEDULE).map(r => r.name),
         ...readJson(EXTRA_KEY, []).flatMap(a => (a.schedule || []).map(r => r.name))
@@ -502,6 +531,10 @@ function App() {
     const membersOf = (key) => isLevelKey(key) ? allClasses.filter(c => levelIn(c, classEdits.levels) === Number(key) && classKey(c) !== key) : [];
     // 有自己標準的班級，在所屬等級那一列標出分數
     const ownStandard = (c) => standards[Object.keys(standards).find(k => !isLevelKey(k) && classKey(k) === classKey(c))];
+    // 名單裡的高中班若還沒填小考標準，先提醒導師填
+    const missingTests = [...new Map(excelData.map(row => String(Object.entries(row).find(([k]) => k.toLowerCase().trim() === "class")?.[1] || "").trim())
+        .filter(c => c && isHighClass(c, classEdits) && findStandard(standardsNow, c, classEdits.levels).test === undefined)
+        .map(c => [classKey(c), c])).values()];
     const leaveReady = leaveClass.trim() && leaveDate && shortUrl;
     const leaveMessage = templateText
         .split("{日期}").join(formatLeaveDate(leaveDate) || "{日期}")
@@ -672,7 +705,7 @@ function App() {
                 ))}
             </nav>
 
-            <div className={page === "progress" ? "w-full" : "hidden"}><ProgressTab touring={showTour && page === "progress"} /></div>
+            <div className={page === "progress" ? "w-full" : "hidden"}><ProgressTab touring={showTour && page === "progress"} shared={shared} /></div>
             <div className={page === "roster" ? "w-full" : "hidden"}><RosterTab /></div>
 
             {/* Main Content Splitter */}
@@ -787,6 +820,15 @@ function App() {
                             </button>
                         </div>
 
+                        {missingTests.map(c => (
+                            <label key={c} className="flex flex-wrap items-center gap-2 text-xs text-rose-400">
+                                <span><AlertIcon size={13} className="inline mr-1 align-[-2px]" />{c} 還沒填小考標準（暫用 {parseFloat(defaultTest) || 85}）</span>
+                                <input type="number" aria-label={`${c} 小考標準`} placeholder="分數"
+                                    onKeyDown={(e) => e.key === "Enter" && e.target.blur()}
+                                    onBlur={(e) => e.target.value !== "" && saveTests({ [classKey(c)]: Number(e.target.value) })}
+                                    className="w-16 bg-slate-900 border border-rose-400/60 rounded px-2 py-1 text-center text-white" />
+                            </label>
+                        ))}
                         {bookColumnWarning && <p className="text-xs text-rose-400 leading-relaxed"><AlertIcon size={13} className="inline mr-1 align-[-2px]" />{bookColumnWarning}</p>}
                         <div className={showParams || showTour ? "flex flex-col gap-3.5" : "hidden"}>
                         <button type="button" onClick={() => setShowLevels(!showLevels)} aria-expanded={showLevels || showTour}
@@ -798,12 +840,12 @@ function App() {
                         {/* 每一列是一個等級：小考、小說標準和時事備註 */}
                         <div className="flex flex-col gap-1 bg-slate-900/60 p-2 rounded-lg border border-slate-700/80">
                             {groupKeys.map(key => {
-                                const val = standards[key];
+                                const val = standardsNow[key];
                                 const extra = ((val.groupName || "").match(/（(.+)）/) || [])[1];
                                 return (
                                     <div key={key} className="flex items-center gap-2 text-xs px-1.5 py-1">
                                         <strong className="text-amber-400 w-14 shrink-0">{key}</strong>
-                                        <span className="text-slate-200 w-16 shrink-0">小考 {val.test}</span>
+                                        <span className="text-slate-200 w-16 shrink-0">小考 {val.test ?? "未填"}</span>
                                         <span className="text-slate-200 w-16 shrink-0">小說 {val.book}</span>
                                         <span className="text-slate-400">{extra}</span>
                                     </div>
@@ -1185,9 +1227,10 @@ function App() {
                     baseClasses={baseClasses}
                     classEdits={classEdits}
                     onSaveClasses={(next) => { setClassEdits(next); localStorage.setItem(CLASS_EDITS_KEY, JSON.stringify(next)); }}
-                    standards={standards} 
+                    standards={standardsNow} 
                     onClose={() => setShowSettings(false)} 
-                    onSave={(newStds) => {
+                    onSave={(newStds, testPatch) => {
+                        if (Object.keys(testPatch).length) saveTests(testPatch);
                         setStandards(newStds);
                         localStorage.setItem('app_standards', JSON.stringify(newStds));
                         setShowSettings(false);

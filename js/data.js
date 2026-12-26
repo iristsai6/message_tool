@@ -9,25 +9,45 @@ const defaultStandards = {
     "300": { test: 85, book: 5, groupName: "300 等級（時事 L3）" },
     "350": { test: 85, book: 6, groupName: "350 等級" },
     "400": { test: 85, book: 6, groupName: "400 等級" },
-    "450": { test: 85, book: 8, groupName: "450 等級" }
+    "450": { test: 85, book: 8, groupName: "450 等級" },
+    // 高中班：小說標準固定，小考標準由各班導師填（不預設）
+    "EA2": { book: 10, groupName: "EA2（高中）" },
+    "EB2": { book: 10, groupName: "EB2（高中）" },
+    "B1+": { book: 9, groupName: "B1+（高中）" },
+    "基礎B1": { book: 8, groupName: "基礎B1（高中）" }
 };
 const classKey = (name) => String(name).replace(/\s/g, "").toUpperCase();
 const isLevelKey = (name) => /^\d{3}$/.test(classKey(name));
 const levelOf = (c) => Number((classKey(c).match(/\d{3}/) || [999])[0]);
-// 名稱裡沒有等級數字的班級（如 SU1D），用當初新增時所選的等級
-const levelIn = (c, levels) => levelOf(c) !== 999 ? levelOf(c) : Number(levels?.[classKey(c)] || 999);
+// 各分校的班級與等級（依分校的等級量表）；代碼看不出等級，一律查這張表
+const HIGH_CLASSES = ["EA2", "EB2", "B1+", "基礎B1"];
+const CLASS_TABLE = {
+    "光華分校": { 450: ["450 SA"], 400: ["400 SA"], 350: ["350 TU"], 300: ["300 TU", "300 F"], 250: ["250 TH", "250 F"], 200: ["200 TH", "200 SA", "200 SA1"], 150: ["150 TH"], 100: ["100 SA"] },
+    "自由分校": { 450: ["SU1A"], 400: ["F3C", "SA1G"], 350: ["SA1D", "SU2D"], 300: ["W3C", "SA1H", "SA2F"], 250: ["W3F", "F3A", "SA2G"], 200: ["M3B", "F3J", "SU2C"], 150: ["SA2D"], 100: ["SU1G"] },
+    "巨蛋分校": { 400: ["ASU1I"], 350: ["AW3H", "ASU1H"], 300: ["AF3F", "AT3G"], 250: ["ATU3B", "AT3F"], 200: ["AF3H", "ASA1I", "ASA2K", "AM3C"], 150: ["ASA1J", "ASA2H"], 100: ["AW3J", "ASA2I"] },
+    "高中-中正": { 999: HIGH_CLASSES }
+};
+const TABLE_CLASSES = Object.values(CLASS_TABLE).flatMap(levels => Object.values(levels).flat());
+const CLASS_INFO = Object.fromEntries(Object.entries(CLASS_TABLE).flatMap(([branch, levels]) =>
+    Object.entries(levels).flatMap(([level, list]) => list.map(c => [classKey(c), { branch, level: Number(level) }]))));
+// 名稱裡有等級數字就用名稱；否則用新增時所選的等級，再不然查表
+const levelIn = (c, levels) => levelOf(c) !== 999 ? levelOf(c) : Number(levels?.[classKey(c)] || CLASS_INFO[classKey(c)]?.level || 999);
 // 在群組管理手動增減的班級；只影響清單，不會動到班級進度的紀錄
 const CLASS_EDITS_KEY = 'app_class_edits';
 const applyClassEdits = (list, edits) => [...new Map([...list, ...edits.added].map(c => [classKey(c), c])).values()]
     .filter(c => !edits.removed.includes(classKey(c)))
-    .sort((a, b) => levelOf(a) - levelOf(b));
+    .sort((a, b) => levelIn(a, edits.levels) - levelIn(b, edits.levels));
 // 依分校排序，光華排前面且不加小標，其他分校才加
-// 名稱帶等級數字的（100 SA、150 TH、250 F）是光華分校；像 SU1D 這種是自由分校；手動填的分校優先
-const BRANCHES = ["光華分校", "自由分校"];
-// 內建兩間可改名或刪除：renames 記新名字，空字串代表已刪除
+// 手動填的分校優先，再查表；表裡沒有的：名稱帶等級數字算光華，其他（如 SU1D）算自由
+const BRANCHES = ["光華分校", "自由分校", "巨蛋分校", "高中-中正"];
+// 內建分校可改名或刪除：renames 記新名字，空字串代表已刪除
 const builtinBranch = (i, edits) => edits.renames?.[BRANCHES[i]] ?? BRANCHES[i];
-const branchOf = (c, edits) => edits.branches?.[classKey(c)] || builtinBranch(levelOf(c) === 999 ? 1 : 0, edits);
-const allBranches = (edits) => [...new Set([builtinBranch(0, edits), builtinBranch(1, edits), ...(edits.branchNames || []), ...Object.values(edits.branches || {})])].filter(Boolean);
+const branchOf = (c, edits) => {
+    const info = CLASS_INFO[classKey(c)];
+    return edits.branches?.[classKey(c)] || builtinBranch(info ? BRANCHES.indexOf(info.branch) : levelOf(c) === 999 ? 1 : 0, edits);
+};
+const isHighClass = (c, edits) => !isLevelKey(c) && !!builtinBranch(3, edits) && branchOf(c, edits) === builtinBranch(3, edits);
+const allBranches = (edits) => [...new Set([...BRANCHES.map((_, i) => builtinBranch(i, edits)), ...(edits.branchNames || []), ...Object.values(edits.branches || {})])].filter(Boolean);
 // to 給空字串就是刪除
 const changeBranch = (edits, from, to) => ({
     ...edits,
@@ -41,7 +61,7 @@ const byBranch = (list, edits) => {
 };
 const findStandard = (standards, className, levels) => {
     const cls = classKey(className);
-    const level = (cls.match(/\d{3}/) || [])[0] || levels?.[cls];
+    const level = String(levelIn(cls, levels));
     const keys = Object.keys(standards);
     const key = keys.find(k => classKey(k) === cls) || keys.find(k => classKey(k) === level);
     return key ? standards[key] : {};
